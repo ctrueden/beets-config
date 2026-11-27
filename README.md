@@ -84,6 +84,15 @@ later. To preview what would move without moving anything, use
 
 Then `beet write <query>` to write the changes to the files' tags.
 
+### How do I add Spotify, Discogs and other IDs to tracks already imported?
+
+For albums tagged from MusicBrainz, `beet mbsync -W <query>` records the
+album's IDs on other services (`spotify_album_id`, `discogs_album_id`...)
+from MusicBrainz URL relations, via the `external_ids` option. `-W` updates
+the database only, so no file mtimes change and iBroadcast doesn't
+re-upload anything. Track-level IDs on several services are not supported
+yet; `specs/cloudsync.md` plans a `beet cloud link` command for them.
+
 ### How are non-ASCII names transliterated for paths?
 
 With `asciify_paths: yes`, beets transliterates paths with `unidecode`.

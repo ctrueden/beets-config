@@ -3,6 +3,11 @@
 Found while upgrading to beets 2.14.1 (November 2026). Line numbers are for
 beets master at 27e390ce9. None of these had an existing issue when checked.
 
+Filed so far:
+
+- web: serve embedded album art (beetbox/beets#7223, from `ctrueden/beets:qol`).
+  Beetle depends on it.
+
 ## beets
 
 ### 1. inline: item fields can't see album-level values (one-line fix)
@@ -75,20 +80,7 @@ That affects any plugin test or script that uses an in-memory library. Fix:
 skip the backup when the path is `:memory:` (or the database is new and has no
 rows).
 
-### 5. web: serve embedded album art (feature PR)
-
-`/album/<id>/art` returns 404 when the album has no `artpath`, even though the
-tracks have embedded art (common with `embedart` and `fetchart.store_source: no`
-or `embedart.remove_art_file: yes`). Our fork branch `ctrueden/beets:qol`
-(commit daf968505, "Extract album art on demand from media files") falls back
-to the first track's embedded image. Beetle depends on it.
-
-Before filing:
-- Detect the MIME type from the image data instead of assuming JPEG.
-- Add tests (an album with embedded art and no artpath, and one with neither).
-- Add a changelog entry and a note in `docs/plugins/web.rst`.
-
-### 6. mbpseudo: doesn't work with mbsync; can't prefer romaji over English
+### 5. mbpseudo: doesn't work with mbsync; can't prefer romaji over English
 
 Found testing `mbpseudo` with `custom_tags_only: yes` (2.14.1):
 
@@ -107,6 +99,10 @@ Found testing `mbpseudo` with `custom_tags_only: yes` (2.14.1):
   the pseudo-release whose language matches the official release's).
   Example: Heart of Air "Blue Flow" (fced703c-f4bf-47ed-9b2d-57dc8a6596e8)
   gets "Dream of Glass" where the romaji pseudo-release has "Glass no Yume".
+
+### 6. musicbrainz: "writer" credits are ignored
+
+See musicbrainz-writer-credits.md for the proposed `writer_as_composer` option.
 
 ## whatlastgenre
 

@@ -1,22 +1,25 @@
-Some tracks are publicly available on YouTube and/or Spotify.
+I want each item linked to its counterparts on cloud services (Spotify,
+YouTube Music, iBroadcast...), so I can assemble shareable playlists on
+whichever service has most of a local playlist's tracks, and pull extra
+metadata from them.
 
-I'd like to glean/remember the YouTube ID somehow, either in ID3 tags, beets DB, or both. Same for Spotify tracks and potentially other services. Knowing these links is very helpful for assembling shareable playlists on whatever service(s) happen to have access to all/most tracks of a given local playlist.
+beets tags an item from one source only. Spotify-sourced items even store
+Spotify IDs in the `mb_*` fields (beets' design), though the spotify plugin
+also records them as `spotify_album_id`, `spotify_artist_id` and
+`spotify_track_id`. Background: beetbox/beets#4220 and #4708.
 
-It would also be cool to glean some metadata (title, artist, album, year?) from such remote services, e.g. infer the YouTube video description. Relatedly: how does YouTube Music relate to YouTube in general? Does YouTube Music have more metadata? Is it publicly/freely accessible?
+What exists now (beets 2.14):
 
-See also `items-only-have-one-data-source.md`.
+* The musicbrainz plugin's `external_ids` option (enabled) records an
+  album's Spotify, Discogs, Bandcamp, Deezer, Beatport and Tidal IDs from
+  MusicBrainz URL relations, as `spotify_album_id` etc. Album level only,
+  and only for albums tagged from MusicBrainz; existing albums get them on
+  their next `beet mbsync`.
+* `beet mbsync` refreshes each item from its own `data_source`.
+* Nothing records track-level IDs from several sources, links items that
+  aren't on MusicBrainz, or records YouTube IDs.
 
-## Status (beets 2.14)
-
-* Album-level Spotify/Discogs/Bandcamp/Deezer/Beatport/Tidal IDs are now
-  recorded from MusicBrainz URL relations (the musicbrainz plugin's
-  `external_ids` option, enabled in `config.yaml`) on import and
-  `beet mbsync`. Existing albums get them on their next mbsync.
-* Spotify-tagged items have `spotify_track_id`. Nothing records YouTube IDs.
-
-## Plan
-
-`specs/cloudsync.md` plans a beets-cloudsync plugin that links items and
-albums to Spotify, YouTube Music and iBroadcast (one or more accounts each),
-syncs playlists and liked songs, and extends beets-ytimport so imported
-YouTube tracks carry `yt_id`.
+`specs/cloudsync.md` plans the rest: a beets-cloudsync plugin that links
+items and albums to Spotify, YouTube Music and iBroadcast (one or more
+accounts each), syncs playlists and liked songs, and extends beets-ytimport
+so tracks imported from YouTube carry `yt_id`.

@@ -5,8 +5,7 @@ items to their remote counterparts, sync playlists (including liked songs)
 both ways, and mark library albums as saved on each service. A companion
 effort extends beets-ytimport to treat YouTube URLs as an import queue.
 
-Motivating issues: `issues/link-to-cloud-services.md`,
-`issues/items-only-have-one-data-source.md`.
+Motivating issue: `issues/link-to-cloud-services.md`.
 
 ## Use cases
 
