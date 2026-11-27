@@ -35,21 +35,26 @@ schemes and the FAQ on fixing locations, metadata and romanization.
   the DB keeps the original scripts. It grew out of ctrpaths. Read its
   README for overrides, the `beet romanize` command, pseudo-release
   lookup and tag mode. Changes to romanization behavior belong there, not
-  in ctrpaths.
+  in ctrpaths. The live install uses its PyPI release, so a fix there
+  reaches the library only after a release and a bump of
+  `romanize_version` in `setup.sh`.
 - `beets`: a clone of beetbox/beets (Curtis's fork is ctrueden/beets, with a
   `qol` branch). It is **not** what runs: hacking on it must not touch the
   live library.
 - `beets-ibroadcast`, `ibroadcast-python`: Curtis's own; upload the library
   to iBroadcast.
-- `whatlastgenre`, `beets-artistcountry`, `beetle`: third-party plugins and
-  a web UI (Beetle, `qol` branch), installed editable.
+- `whatlastgenre`, `beets-artistcountry`: third-party plugins, installed
+  editable.
+- `beetle`: a third-party web UI (Svelte, `qol` branch), not part of the
+  beets install.
 
 ## How beets is installed
 
-`setup.sh` installs `beet` as a uv tool: a **pinned PyPI release** of
-beets (`beets_version`, currently 2.14.1), plus editable installs of this
-repo, beets-romanize and the plugins above. Third-party plugins are found
-through the `beetsplug` namespace package, so there is no `pluginpath`.
+`setup.sh` installs `beet` as a uv tool: **pinned PyPI releases** of
+beets (`beets_version`, currently 2.14.1) and beets-romanize
+(`romanize_version`, currently 0.1.0), plus editable installs of this repo
+and the other plugins above. Third-party plugins are found through the
+`beetsplug` namespace package, so there is no `pluginpath`.
 The tool's Python is `$(uv tool dir)/beets/bin/python`. To pick up a new
 dependency, reinstall: `uv tool uninstall beets && ./setup.sh`.
 

@@ -25,14 +25,13 @@ test -d "$beets_code/ibroadcast-python" ||
   git clone git@github.com:ctrueden/ibroadcast-python "$beets_code/ibroadcast-python"
 test -d "$beets_code/beets-ibroadcast" ||
   git clone git@github.com:ctrueden/beets-ibroadcast "$beets_code/beets-ibroadcast"
-test -d "$beets_code/beets-romanize" ||
-  git clone git@github.com:ctrueden/beets-romanize "$beets_code/beets-romanize"
 test -d "$beets_code/beetle" ||
   git clone https://gitlab.com/maxburon/beetle.git "$beets_code/beetle"
 
-# NB: beets itself is a pinned release from PyPI, not the source checkout,
-# so that hacking on beets cannot break (or migrate) the live library.
+# NB: beets and beets-romanize are pinned releases from PyPI, not source
+# checkouts, so that hacking on them cannot break (or migrate) the live library.
 beets_version=2.14.1
+romanize_version=0.1.0
 beet --version >/dev/null 2>&1 || {
   uv tool install "beets[discogs,embedart,fetchart,lyrics,web]==$beets_version" \
     --with beets-filetote==1.3.7 \
@@ -41,7 +40,7 @@ beet --version >/dev/null 2>&1 || {
     --with requests \
     --with packaging \
     --with rauth \
-    --with-editable "$beets_code/beets-romanize[japanese]" \
+    --with "beets-romanize[japanese]==$romanize_version" \
     --with-editable "$beets_code/beets-config" \
     --with-editable "$beets_code/beets-artistcountry" \
     --with-editable "$beets_code/ibroadcast-python" \
