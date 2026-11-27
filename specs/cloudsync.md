@@ -314,31 +314,40 @@ class Adapter(Protocol):
 
 beets-ytimport already downloads arbitrary URLs and URL files with yt-dlp,
 splits chapters into tracks, groups split tracks as albums, skips known
-URLs, records `yt_id`, and syncs YouTube Music likes. Contribute upstream:
+URLs, records `yt_id`, and syncs YouTube Music likes. `--set` values
+(`category`, `franchise`, ...) reach the imported items.
 
-1. **Description parsing.** Topic-channel videos have a structured
-   description ("Provided to YouTube by ...", `Artist · Title`, album,
-   `℗ year label`, release date). Parse it into tags.
-2. **Tracklists in descriptions.** When a video has no chapters but its
-   description has timestamped lines, build chapters from them before
-   splitting.
-3. **Thumbnail as cover art.** Save the best thumbnail, crop Topic art
-   to square, and hand it to the import as album art.
-4. **Search hints.** Pass parsed metadata to the autotagger as search
-   hints, and keep `--set` values (`category`, `franchise`, ...) flowing
-   through to the imported items.
+Done (November 2026), on the `music-metadata` branch of
+`~/code/music/beets-ytimport`, not yet offered upstream:
 
-If upstream is unresponsive, maintain a fork under ctrueden. Either way,
-imported tracks carry `yt_id`, so they are already linked for `ytmusic`
-remotes.
+- Artist, title, album and release date come from YouTube Music (or
+  yt-dlp's parse of the art-track description) for art tracks and
+  official videos, so the autotagger finds the right release. Before, the
+  channel name was the artist, and the upload date the year.
+- Art tracks get YouTube Music's square album art at full size (1400px),
+  not the padded 16:9 video thumbnail.
+- No more junk `genre` ("Music") or `language` ("eng") tags, and dates
+  are no longer misread as years like 20011031.
+
+Not needed: YouTube and yt-dlp already turn timestamped description
+tracklists into chapters (every such video in a sample of 50 had them).
+
+Still open:
+
+- Album videos from user uploads: artist and album come from parsing the
+  video title, which can't tell "Artist - Album" from "Album - Artist"
+  (OC ReMix uses the latter). Fix those at the import prompt.
+- Offer the branch upstream (needs a fork under ctrueden). If upstream is
+  unresponsive, keep the fork. Either way, imported tracks carry `yt_id`,
+  so they are already linked for `ytmusic` remotes.
 
 ## Phases
 
 Each phase ends usable on its own.
 
-1. **YouTube import.** The ytimport contributions above. Test on a set of
-   sample URLs: a Topic track, an album video with chapters, an album
-   video with a description tracklist, and a plain video.
+1. **YouTube import.** The ytimport contributions above. Mostly done;
+   tested on an art track, an official music video and an album video
+   with chapters.
 2. **Core and Spotify.**
    - Scaffold beets-cloudsync: plugin, config, remote resolution, state
      directory, entry point loading.

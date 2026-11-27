@@ -55,6 +55,15 @@ See `ctrpaths` logic for full details.
 beet import -s --set=category=Soundtracks --set=avmedia='Video Games' --set=franchise='Final Fantasy' Due-Recompense.opus
 ```
 
+From YouTube, with [beets-ytimport](https://github.com/mgoltzsche/beets-ytimport):
+downloads go to `~/Downloads/ytimport`, videos with chapters are split into
+album tracks, and each track keeps its video ID as `yt_id`.
+
+```
+beet ytimport --set=category=Soundtracks --set=avmedia='Video Games' 'https://www.youtube.com/watch?v=PXK2dqjFSPE'
+beet ytimport --url-file=urls.txt
+```
+
 ## FAQ
 
 ### A track or album ended up in the wrong place. How do I fix it?

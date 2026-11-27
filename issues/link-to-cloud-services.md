@@ -16,10 +16,11 @@ What exists now (beets 2.14):
   and only for albums tagged from MusicBrainz; existing albums get them on
   their next `beet mbsync`.
 * `beet mbsync` refreshes each item from its own `data_source`.
-* Nothing records track-level IDs from several sources, links items that
-  aren't on MusicBrainz, or records YouTube IDs.
+* Tracks imported with `beet ytimport` keep their YouTube video ID as
+  `yt_id`.
+* Nothing records track-level IDs from several sources, or links items
+  that aren't on MusicBrainz.
 
 `specs/cloudsync.md` plans the rest: a beets-cloudsync plugin that links
 items and albums to Spotify, YouTube Music and iBroadcast (one or more
-accounts each), syncs playlists and liked songs, and extends beets-ytimport
-so tracks imported from YouTube carry `yt_id`.
+accounts each), and syncs playlists, liked songs and saved albums.

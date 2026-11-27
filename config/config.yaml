@@ -107,10 +107,8 @@ plugins:
   - wlg             # beet wlg <query>
                     # https://github.com/YetAnotherNerd/whatlastgenre
 
-# NB: Disabled until I have a chance to iron out the bugs. It tends
-# to import things with no metadata, resulting in messes to clean up.
-#  - ydl             # beet ydl <youtube-url> - import music from YouTube
-#                    # https://github.com/vmassuchetto/beets-ydl
+  - ytimport        # beet ytimport <url>... - download from YouTube and import
+                    # https://github.com/mgoltzsche/beets-ytimport
 
 # -- Potentially interesting plugins for later --
 # https://github.com/geigerzaehler/beets-alternatives
@@ -258,6 +256,9 @@ web:
   cors: '*'
   reverse_proxy: true
   include_paths: true
+
+ytimport:
+  directory: ~/Downloads/ytimport   # downloads wait here until imported
 
 wlg:
   auto: yes

@@ -43,6 +43,9 @@ schemes and the FAQ on fixing locations, metadata and romanization.
   live library.
 - `beets-ibroadcast`, `ibroadcast-python`: Curtis's own; upload the library
   to iBroadcast.
+- `beets-ytimport`: third-party (mgoltzsche), installed editable from the
+  `music-metadata` branch, which has our metadata fixes (see
+  `specs/cloudsync.md`).
 - `whatlastgenre`, `beets-artistcountry`: third-party plugins, installed
   editable.
 - `beetle`: a third-party web UI (Svelte, `qol` branch), not part of the

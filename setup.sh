@@ -25,6 +25,8 @@ test -d "$beets_code/ibroadcast-python" ||
   git clone git@github.com:ctrueden/ibroadcast-python "$beets_code/ibroadcast-python"
 test -d "$beets_code/beets-ibroadcast" ||
   git clone git@github.com:ctrueden/beets-ibroadcast "$beets_code/beets-ibroadcast"
+test -d "$beets_code/beets-ytimport" ||
+  git clone git@github.com:mgoltzsche/beets-ytimport "$beets_code/beets-ytimport"
 test -d "$beets_code/beetle" ||
   git clone https://gitlab.com/maxburon/beetle.git "$beets_code/beetle"
 
@@ -40,12 +42,15 @@ beet --version >/dev/null 2>&1 || {
     --with requests \
     --with packaging \
     --with rauth \
+    --with "yt-dlp[default]" \
+    --with deno \
     --with "beets-romanize[japanese]==$romanize_version" \
     --with-editable "$beets_code/beets-config" \
     --with-editable "$beets_code/beets-artistcountry" \
     --with-editable "$beets_code/ibroadcast-python" \
     --with-editable "$beets_code/beets-ibroadcast" \
     --with-editable "$beets_code/whatlastgenre" \
+    --with-editable "$beets_code/beets-ytimport" \
     --reinstall
 }
 
