@@ -2,6 +2,7 @@
 /.local/
 /beets-flask/beets-flask-sqlite.db
 /config/*.json
+/config/*.json.*
 /config/library.db*
 /config/state.pickle
 __pycache__/
