@@ -188,6 +188,33 @@ romanize:
     外山和彦: Kazuhiko Toyama
     高橋ひでゆき: Hideyuki Takahashi
     土田和典: Kazunori Tsuchida
+    # Wrong MusicBrainz aliases or sort names ("Yoshihito Honda",
+    # "shot-cyo-u"):
+    恩田快人: Yoshihito Onda
+    ショッチョー: SHOCCHO
+    # Composers with no MusicBrainz relationships on these releases, so
+    # not looked up:
+    山岡晃: Akira Yamaoka
+    石元丈晴: Takeharu Ishimoto
+    増子司: Tsukasa Masuko
+    張亞東: Zhang Yadong
+    # Misspelled in the tags (すぎやまこういち, 浅見昂生) or credited oddly:
+    すぎﾄまこういち: Koichi Sugiyama
+    浅見昻生: Kosei Asami
+    かめりあ(Camellia): Camellia
+    # Labels, which are not looked up:
+    コナミ株式会社: Konami
+    コナミミュージック: Konami Music
+    日本一ソフトウェア: Nippon Ichi Software
+    NTT出版: NTT Publishing
+    東芝EMI 株式会社: Toshiba EMI
+    株式会社スクウェア・エニックス: Square Enix
+    スクウェア・エニックス: Square Enix
+    日本クラウン株式会社: Nippon Crown
+    かめるかめりあ: KamelCamellia
+    長榮國際唱片有限公司: Ever Anime International Records
+    中国唱片上海公司: China Record Shanghai
+    中国唱片: China Records
   tags: yes
 
 paths:
