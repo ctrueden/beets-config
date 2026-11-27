@@ -20,6 +20,8 @@ schemes and the FAQ on fixing locations, metadata and romanization.
   current: when a change resolves (part of) an issue, update or delete that
   file in the same commit. `issues/upstream-prs.md` lists bugs found in beets
   and plugins that still need filing upstream.
+- `specs/` holds implementation plans for larger efforts, such as
+  `specs/cloudsync.md` (syncing with cloud music services).
 - `bin/` has ad-hoc tidying scripts (`beets-checkup` is the top-level one).
   `data/` has genre and franchise lists. `beets-flask/` has config for a
   beets-flask container, which has not been used in a long time.

@@ -13,3 +13,10 @@ See also `items-only-have-one-data-source.md`.
   `external_ids` option, enabled in `config.yaml`) on import and
   `beet mbsync`. Existing albums get them on their next mbsync.
 * Spotify-tagged items have `spotify_track_id`. Nothing records YouTube IDs.
+
+## Plan
+
+`specs/cloudsync.md` plans a beets-cloudsync plugin that links items and
+albums to Spotify, YouTube Music and iBroadcast (one or more accounts each),
+syncs playlists and liked songs, and extends beets-ytimport so imported
+YouTube tracks carry `yt_id`.

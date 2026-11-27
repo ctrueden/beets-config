@@ -1,0 +1,374 @@
+# beets-cloudsync: implementation plan
+
+Keep the beets library in sync with cloud music services: link library
+items to their remote counterparts, sync playlists (including liked songs)
+both ways, and mark library albums as saved on each service. A companion
+effort extends beets-ytimport to treat YouTube URLs as an import queue.
+
+Motivating issues: `issues/link-to-cloud-services.md`,
+`issues/items-only-have-one-data-source.md`.
+
+## Use cases
+
+1. **Import from YouTube.** A list of URLs is an import queue. yt-dlp
+   downloads the audio; metadata comes from the video description and
+   thumbnail; chapters (or a timestamped tracklist in the description)
+   split one video into several tracks.
+2. **Share playlists.** Upload a local playlist to Spotify, YouTube Music
+   or iBroadcast, for myself or for a family member's account.
+3. **Reconstruct playlists.** Download a remote playlist to a local M3U.
+   Tracks not in the library become placeholders that keep their remote
+   identity, and resolve to local paths once imported.
+4. **Liked songs and saved albums.** Keep one local "liked" playlist in
+   sync with Spotify Liked Songs, YouTube Music likes and iBroadcast
+   Thumbs Up; mark library albums as saved on each service.
+
+## Non-goals
+
+- Amazon Music sync. Its Web API is invite-only, and scraping is out.
+  Amazon gets a CSV export for manual import with tools like TuneMyMusic.
+- Downloading audio from Spotify or any other catalog service.
+- Replacing beets-ibroadcast's upload side. Uploading files is specific
+  to iBroadcast and stays there.
+
+## Architecture
+
+Three layers with separate jobs:
+
+1. **Acquisition** (beets-ytimport, extended upstream): gets audio into
+   the library. Knows nothing about sync.
+2. **Linking** (beets-cloudsync core): attaches remote IDs to items and
+   albums, by ISRC or fuzzy match, and reports coverage.
+3. **Sync** (beets-cloudsync core + adapters): one three-way playlist
+   merge engine and one saved-albums engine, talking to services only
+   through an adapter interface.
+
+### Packaging
+
+- New repo `ctrueden/beets-cloudsync` at `~/code/music/beets-cloudsync`:
+  uv, `src/` layout, pytest, Unlicense (matching beets-ibroadcast).
+- One beets plugin, `cloudsync`, with one command, `beet cloud`.
+- Service adapters register through the `beets_cloudsync.adapters` entry
+  point group. Built-in adapters ship in the package with optional extras:
+  `beets-cloudsync[spotify]` (spotipy), `beets-cloudsync[ytmusic]`
+  (ytmusicapi).
+- beets-ibroadcast later depends on the core and registers its own adapter
+  (phase 4). It keeps its `ib-upload` and `ib-playlist` commands.
+
+## Concepts
+
+### Services and remotes
+
+A **service** is a kind of cloud backend (`spotify`, `ytmusic`,
+`ibroadcast`). A **remote** is one linked account on a service, named
+like a git remote.
+
+- Remote names are `<service>` or `<service>-<account>`:
+  `spotify-curtis`, `spotify-kim`, `ibroadcast-curtis`. The service is
+  inferred from the prefix, so `service:` is only needed for an unusual
+  name.
+- Commands take a remote name. A bare service name also works when
+  exactly one remote uses that service; otherwise the command fails and
+  lists the candidates. `all` means every remote, so no remote may be
+  named `all`.
+
+### Catalog services vs. locker services
+
+- **Catalog** services (Spotify, YouTube Music) have global track IDs: a
+  Spotify track ID is the same for every account. Linking is done once per
+  service and shared by all its remotes.
+- **Locker** services (iBroadcast) store the user's own uploads, so track
+  IDs belong to one account. Each remote needs its own ID field.
+
+An adapter declares which kind it is. The core names fields accordingly
+(see below).
+
+## Data model
+
+### Flexible attributes (in the beets DB)
+
+| Field | Level | Scope | Source |
+|---|---|---|---|
+| `spotify_track_id` | item | service | Existing beets convention (spotify plugin) |
+| `spotify_album_id` | album | service | Existing (spotify plugin, MusicBrainz `external_ids`) |
+| `yt_id` | item | service | Existing beets-ytimport field, YouTube video ID |
+| `ytmusic_album_id` | album | service | New: YouTube Music browse ID |
+| `ib_trackid` etc. | item | remote | Existing beets-ibroadcast fields |
+
+- Account-scoped fields get the account as a suffix: `ib_trackid_kim`
+  for `ibroadcast-kim`. The per-remote `field_suffix` option overrides
+  the suffix, and `field_suffix: ""` keeps the existing unsuffixed names
+  for `ibroadcast-curtis`.
+- YouTube Music has two video IDs for many songs: the "art track" (audio,
+  from a Topic channel) and the official music video. `yt_id` holds the
+  one we linked or downloaded; the adapter treats the other as equivalent
+  when it shows up in a remote playlist (see open questions).
+- IDs live in the DB only by default. Writing them to file tags changes
+  mtimes, and `beet ib-upload` then re-uploads the tracks and loses their
+  play history. Tag writing is an opt-in option, `write_tags: no`.
+
+### Sidecar state (under `~/.config/beets/cloudsync/`)
+
+One directory per remote, plus files shared per service:
+
+```
+cloudsync/
+  spotify/                # per service (catalog)
+    nomatch.json          # "searched, no match" cache, with timestamps
+  spotify-curtis/         # per remote
+    tokens.json
+    playlists.json        # remote playlist ID + last-synced snapshot
+    albums.json           # last-synced saved-albums snapshot
+  placeholders.json       # remote URL -> artist, title, duration, ISRC, other IDs
+```
+
+All of this is gitignored live state, like `ibroadcast-playlists.json`.
+
+## Configuration
+
+```yaml
+cloudsync:
+  playlist_dir: /quark/music/Playlists   # defaults to playlist: playlist_dir
+  write_tags: no
+  remotes:
+    spotify-curtis:
+      liked: Liked.m3u
+      library: ""             # album query to save; "" = all, none = off
+      playlists: all          # or a list of names
+    spotify-kim:
+      liked: none
+      library: none
+      playlists: [Road Trip]  # secondary remotes default to [] (opt-in)
+    ytmusic-curtis:
+      liked: Liked.m3u
+      disliked: Disliked.m3u
+      library: ""
+      playlists: all
+    ibroadcast-curtis:
+      field_suffix: ""        # keep ib_trackid etc.
+      liked: Liked.m3u        # Thumbs Up
+      disliked: Disliked.m3u  # Thumbs Down
+      playlists: all
+```
+
+- `playlists:` defaults to `all` for a service's first remote and `[]`
+  for any further ones, so a first sync never pushes everything to
+  someone else's account.
+- Credentials (Spotify client ID and secret, Google OAuth client) go
+  under service keys, e.g. `cloudsync: spotify: client_id:`, shared by
+  all remotes of that service. Each remote authorizes separately.
+
+## Commands
+
+| Command                                                                          | Does                                                         |
+|----------------------------------------------------------------------------------|--------------------------------------------------------------|
+| `beet cloud remotes`                                                             | List remotes, their service, and whether they are authorized |
+| `beet cloud auth <remote>`                                                       | Run the OAuth flow and save tokens                           |
+| `beet cloud link <remote> [query]`                                               | Find remote IDs for matching items and albums                |
+| `beet cloud coverage <remote...> [-l playlist...]`                               | Per playlist, how many tracks each remote can hold           |
+| `beet cloud pl <remote> [--upload\|--download\|--sync] [--delete] [playlist...]` | Sync playlists, including liked and disliked                 |
+| `beet cloud lib <remote> [--upload\|--download] [--delete] [album query]`        | Sync saved albums                                            |
+| `beet cloud export --csv [playlist...]`                                          | Write playlists as artist/title/album/ISRC CSV               |
+
+All commands that change anything take `-p`/`--pretend`. Deletions on
+either side are opt-in with `--delete`, as in `ib-playlist`.
+
+## Linking and matching
+
+Order of attempts, per item:
+
+1. Existing field value: done.
+2. ISRC, when the item has `isrc` and the service supports ISRC search
+   (Spotify: `isrc:` query). An exact hit is accepted silently.
+3. Album context: when the album has a remote album ID (e.g.
+   `spotify_album_id` from MusicBrainz `external_ids`), fetch that album's
+   tracklist once and match by disc, track number and title. Cheap and
+   accurate for whole albums.
+4. Fuzzy search on artist, title and duration. Above a high threshold,
+   accept; in a middle band, prompt like the beets import UI (accept,
+   skip, enter an ID or URL); below it, record in `nomatch.json`.
+
+`link` skips items in `nomatch.json` unless `--redo` is given, or the
+entry is older than a configurable age.
+
+Album linking (`spotify_album_id`, `ytmusic_album_id`) uses the same
+order with album-level fields (barcode, then artist and album title plus
+track count).
+
+## Playlist sync engine
+
+Extracted from beets-ibroadcast's `PlaylistSyncManager`, which already
+does the hard parts: M3U discovery, three-way merge against a stored
+snapshot, conflict markers written into the M3U for manual resolution,
+pretend mode and opt-in deletions.
+
+Generalizing it:
+
+- **Merge space.** The merge runs on remote track IDs, as it does now.
+  Each M3U entry maps to a remote ID through the remote's ID field, or is
+  a placeholder that already is one.
+- **Local-only entries.** Local tracks with no link on this remote can't
+  be uploaded. The engine keeps them in the M3U, pinned after the
+  neighbor they follow, so a download never drops them. `pl` reports how
+  many entries it skipped and suggests `beet cloud link`.
+- **Placeholders.** A remote track missing from the library is written
+  as its URL, with an `#EXTINF` line for display:
+
+  ```
+  #EXTINF:241,Some Artist - Missing Song
+  https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC
+  ```
+
+  The beets `playlist:` query ignores such lines, and players skip or
+  stream them. `placeholders.json` keeps the metadata, so a placeholder
+  from Spotify can still be matched on YouTube Music. After the song is
+  imported and linked, the next sync replaces the URL with the local
+  path. `beet cloud pl --wanted` prints all placeholders as a list of
+  missing songs.
+- **Special collections.** Liked and disliked songs are ordinary local
+  playlists, mapped by config to each remote's special collection. The
+  adapter exposes them as playlists with fixed IDs (`@liked`,
+  `@disliked`) and the engine treats them like any other playlist, except
+  that they are never created or deleted remotely and their order is
+  ignored.
+- **Per-remote state.** Snapshots are keyed by remote, so syncing
+  `spotify-kim` never disturbs the state for `spotify-curtis`.
+
+## Adapter interface
+
+```python
+class Adapter(Protocol):
+    service: str                 # "spotify"
+    scope: Literal["catalog", "locker"]
+    capabilities: set[str]       # {"playlists", "liked", "disliked", "albums", "isrc"}
+    item_field: str              # "spotify_track_id"; suffixed for lockers
+    album_field: str | None
+
+    def __init__(self, remote: str, config, state_dir: Path): ...
+    def authorize(self) -> None: ...
+
+    # Playlists, including "@liked" and "@disliked".
+    def list_playlists(self) -> list[RemotePlaylist]: ...
+    def get_tracks(self, playlist_id: str) -> list[str]: ...
+    def create_playlist(self, name: str, public: bool) -> str: ...
+    def set_tracks(self, playlist_id: str, track_ids: list[str]) -> None: ...
+    def delete_playlist(self, playlist_id: str) -> None: ...
+
+    # Saved albums.
+    def get_saved_albums(self) -> set[str]: ...
+    def save_albums(self, album_ids: list[str]) -> None: ...
+    def unsave_albums(self, album_ids: list[str]) -> None: ...
+
+    # Linking.
+    def lookup_isrc(self, isrc: str) -> list[RemoteTrack]: ...
+    def search_track(self, artist, title, album, duration) -> list[RemoteTrack]: ...
+    def album_tracks(self, album_id: str) -> list[RemoteTrack]: ...
+    def track_url(self, track_id: str) -> str: ...
+    def parse_url(self, url: str) -> str | None: ...
+```
+
+- `set_tracks` replaces the whole list; adapters turn that into the
+  service's add/remove/reorder calls and handle batching (Spotify: 100
+  tracks per request).
+- Methods for capabilities an adapter lacks raise `Unsupported`, and
+  commands skip that part with a notice.
+
+## Per-service notes
+
+### Spotify (`spotify`)
+
+- spotipy, authorization-code flow with PKCE, one token file per remote.
+- Scopes: `playlist-read-private`, `playlist-modify-private`,
+  `playlist-modify-public`, `user-library-read`, `user-library-modify`.
+- A development-mode app must list every account holder as an allowed
+  user in the developer dashboard. Check Spotify's current dev-mode rules
+  when setting up; they have tightened since 2024.
+- No thumbs down in the API.
+
+### YouTube Music (`ytmusic`)
+
+- ytmusicapi, which is unofficial but maintained, and already used by
+  beets-ytimport. The official Data API's quota (about 200 playlist
+  inserts a day) rules it out.
+- Liked: `get_liked_songs` and `rate_song`. Disliked: `rate_song(...,
+  "DISLIKE")`; check whether disliked songs can be listed.
+- Saved albums: an album is a playlist; liking it adds it to the library.
+- No ISRC search. Linking relies on album context and fuzzy search.
+
+### iBroadcast (`ibroadcast`, in beets-ibroadcast)
+
+- Locker scope: IDs are per remote.
+- Thumbs Up is a system playlist, and tracks, albums and artists all
+  have a `rating` field. Find out whether Thumbs Up is derived from
+  `rating` (so the adapter must set ratings) or can be edited directly,
+  and how Thumbs Down is represented.
+- Album ratings may be iBroadcast's version of saved albums; decide
+  after that check.
+
+### Amazon Music
+
+- `beet cloud export --csv`, for manual import with a third-party tool.
+  The adapter interface leaves room for a real adapter if Amazon opens
+  its API.
+
+## YouTube import (beets-ytimport contributions)
+
+beets-ytimport already downloads arbitrary URLs and URL files with yt-dlp,
+splits chapters into tracks, groups split tracks as albums, skips known
+URLs, records `yt_id`, and syncs YouTube Music likes. Contribute upstream:
+
+1. **Description parsing.** Topic-channel videos have a structured
+   description ("Provided to YouTube by ...", `Artist · Title`, album,
+   `℗ year label`, release date). Parse it into tags.
+2. **Tracklists in descriptions.** When a video has no chapters but its
+   description has timestamped lines, build chapters from them before
+   splitting.
+3. **Thumbnail as cover art.** Save the best thumbnail, crop Topic art
+   to square, and hand it to the import as album art.
+4. **Search hints.** Pass parsed metadata to the autotagger as search
+   hints, and keep `--set` values (`category`, `franchise`, ...) flowing
+   through to the imported items.
+
+If upstream is unresponsive, maintain a fork under ctrueden. Either way,
+imported tracks carry `yt_id`, so they are already linked for `ytmusic`
+remotes.
+
+## Phases
+
+Each phase ends usable on its own.
+
+1. **YouTube import.** The ytimport contributions above. Test on a set of
+   sample URLs: a Topic track, an album video with chapters, an album
+   video with a description tracklist, and a plain video.
+2. **Core and Spotify.**
+   - Scaffold beets-cloudsync: plugin, config, remote resolution, state
+     directory, entry point loading.
+   - Port the merge engine from beets-ibroadcast, with placeholders,
+     local-only entries and special collections. Test it against an
+     in-memory fake adapter: this is where most of the tests go.
+   - Spotify adapter: auth, linking (ISRC, album context, fuzzy),
+     playlists, liked songs, saved albums.
+   - Commands: `remotes`, `auth`, `link`, `coverage`, `pl`, `lib`.
+   - Try it with two remotes (`spotify-curtis` and a family account) on
+     small test playlists before pointing it at real ones.
+3. **YouTube Music.** Adapter, including art-track vs. video ID handling.
+4. **iBroadcast on the core.** Answer the Thumbs Up question, then
+   replace `PlaylistSyncManager` with the shared engine and an
+   iBroadcast adapter. Migrate `ibroadcast-tokens.json` and
+   `ibroadcast-playlists.json` into `cloudsync/ibroadcast-curtis/`.
+   `ib-playlist` stays as an alias for `beet cloud pl ibroadcast-curtis`.
+5. **Export.** `beet cloud export --csv` for Amazon Music and anything
+   else without an API.
+
+## Open questions
+
+- YouTube Music art-track vs. music video IDs: store both (`yt_id` plus
+  `yt_video_id`)? Or one, with equivalence found at sync time?
+- Should `link` run automatically on import (an `auto` option, as in
+  beets-ibroadcast) or stay manual? Linking is rate-limited and sometimes
+  interactive, so manual is the safer default.
+- Do placeholder URLs break any consumer of `/quark/music/Playlists`?
+  Check Jellyfin's M3U handling and Beetle.
+- Should the playlist engine live in beets-cloudsync, or in a small
+  library both plugins depend on? Starting inside beets-cloudsync is
+  simpler; split it out only if it gets in the way.
