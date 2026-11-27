@@ -54,9 +54,23 @@ All of the below now lives in the
   MusicBrainz; those fall back to cutlet, with an override table
   (`romanize: overrides:` in `config.yaml`) for the ones it gets wrong.
 
+* Other people: composers, lyricists, arrangers and remixers get Latin names
+  from MusicBrainz too, looked up through the releases' relationships
+  (祖堅正慶 -> `Masayoshi Soken`, not cutlet's `So Ken Shoukyou`).
+
+* Tags: done with beets-romanize's tag mode (`romanize: tags: yes`). The
+  files' tags have the Latin forms, with each original in a `*_ORIGINAL`
+  tag, while the database keeps the original scripts. In November 2026,
+  `beet romanize` wrote about 9,700 files. It writes only the romanized
+  fields' tags, so file-only tags (ISRCs, MusicBrainz IDs...) survive.
+  Tags keep symbols as they are (☆, Æ), since only paths need ASCII.
+
 Still open:
 
 * Kanji-only text in a Chinese release with no Chinese `script`/`language`
-  metadata is misread as Japanese.
-* Tagging files with transliterated values while keeping the originals (see
-  above) is not started.
+  metadata is misread as Japanese. In tags, kanji that UniDic does not know
+  are now kept as they are, which catches most such text, but paths still
+  get unidecode's Mandarin readings for them.
+* About 60 names with no MusicBrainz entry or relationship still come from
+  cutlet, in Japanese order (`Kami Takaji Mi` for 上高治巳). They need
+  overrides by someone who knows their readings.
