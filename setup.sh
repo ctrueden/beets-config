@@ -30,13 +30,19 @@ test -d "$beets_code/beets-ytimport" ||
 test -d "$beets_code/beetle" ||
   git clone https://gitlab.com/maxburon/beetle.git "$beets_code/beetle"
 
-# NB: beets and beets-romanize are pinned releases from PyPI, not source
-# checkouts, so that hacking on them cannot break (or migrate) the live library.
-beets_version=2.14.1
+# NB: beets and some plugins are pinned releases, not source checkouts,
+# so that hacking on them cannot break (or migrate) the live library.
+beets_plus_extras="beets[discogs,embedart,fetchart,lyrics,web]"
+#beets_version=2.14.1
+#beets_install_string="$beets_plus_extras==$beets_version"
+beets_repo=beetbox/beets
+beets_rev=61ae14e0f7291df1588b300b2ac72072bb697950
+beets_install_string="$beets_plus_extras @ git+https://github.com/$beets_repo@$beets_rev"
+filetote_version=1.3.7
 romanize_version=0.1.0
+ibroadcast_version=0.7.1
 beet --version >/dev/null 2>&1 || {
-  uv tool install "beets[discogs,embedart,fetchart,lyrics,web]==$beets_version" \
-    --with beets-filetote==1.3.7 \
+  uv tool install "$beets_install_string" \
     --with beets-usertag \
     --with mutagen \
     --with requests \
@@ -44,11 +50,11 @@ beet --version >/dev/null 2>&1 || {
     --with rauth \
     --with "yt-dlp[default]" \
     --with deno \
+    --with "beets-filetote==$filetote_version" \
     --with "beets-romanize[japanese]==$romanize_version" \
+    --with "beets-ibroadcast==$ibroadcast_version" \
     --with-editable "$beets_code/beets-config" \
     --with-editable "$beets_code/beets-artistcountry" \
-    --with-editable "$beets_code/ibroadcast-python" \
-    --with-editable "$beets_code/beets-ibroadcast" \
     --with-editable "$beets_code/whatlastgenre" \
     --with-editable "$beets_code/beets-ytimport" \
     --reinstall
