@@ -57,12 +57,21 @@ beet import -s --set=category=Soundtracks --set=avmedia='Video Games' --set=fran
 
 From YouTube, with [beets-ytimport](https://github.com/mgoltzsche/beets-ytimport):
 downloads go to `~/Downloads/ytimport`, videos with chapters are split into
-album tracks, and each track keeps its video ID as `yt_id`.
+album tracks, and each track keeps its video ID as `yt_id`. Videos over 15
+minutes without chapters are skipped (and under 1 minute); raise the limit
+for long pieces such as symphonies.
 
 ```
 beet ytimport --set=category=Soundtracks --set=avmedia='Video Games' 'https://www.youtube.com/watch?v=PXK2dqjFSPE'
 beet ytimport --url-file=urls.txt
+beet ytimport --max-length-nochapter=3600 'https://www.youtube.com/watch?v=jv2WJMVPQi8'
 ```
+
+Official uploads (art tracks, artists' own videos) are tagged from YouTube
+Music and usually match on Spotify or MusicBrainz. User uploads get artist
+and title from the video title ("Artist - Title", or the uploader as
+artist), so expect to fix them at the import prompt (`eDit`) or import them
+as-is.
 
 ## FAQ
 
