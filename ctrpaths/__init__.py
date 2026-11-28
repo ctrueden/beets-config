@@ -177,11 +177,20 @@ def _album_tracktotal(obj):
     # per_disc_numbering, tracktotal is per disc, so a short disc would
     # otherwise get less padding (1-1) than a long one (2-07).
     get_album = getattr(obj, 'get_album', None)
-    album = get_album() if get_album else None
-    if album:
-        totals = [item.tracktotal for item in album.items() if item.tracktotal]
-        if totals: return max(totals)
-    return _value('tracktotal', obj)
+    album_id = _value('album_id', obj) if get_album else None
+    if album_id is None:
+        return _value('tracktotal', obj)
+
+    # NB: Loading every track of the album for each of its tracks makes path
+    # computation slow, so memoize per album in the library's memo table,
+    # which beets clears whenever the database changes.
+    memo = getattr(obj._db, '_memotable', {})
+    key = ('ctrpaths.album_tracktotal', album_id)
+    if key not in memo:
+        album = get_album()
+        totals = [item.tracktotal for item in album.items() if item.tracktotal] if album else []
+        memo[key] = max(totals) if totals else None
+    return memo[key] or _value('tracktotal', obj)
 
 def _zeropad(no, total):
     return str(no).zfill(len(str(total)))
