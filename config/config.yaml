@@ -136,6 +136,10 @@ ignore:
 import:
   move: yes
   languages: en
+  duplicate_keys:
+    # Note: The default (artist title) flags different recordings of the
+    # same song, such as a live version, as duplicates.
+    item: artist title mb_trackid
 
 asciify_paths: yes
 per_disc_numbering: yes
