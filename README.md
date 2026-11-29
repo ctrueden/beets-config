@@ -32,7 +32,7 @@ For world music:
 - nationality: Japanese
 
 For holiday music:
-- holiday: Halloween
+- holiday: Halloween (a tag only; it does not affect the path)
 
 Naming schemes:
 - `A Cappella/<artist>/...`
@@ -41,9 +41,9 @@ Naming schemes:
 - `Children/<subcategory>/...`
 - `Classical/<composer>/...`
 - `Comedy/<artist>/...`
-- `Covers/<title>/...`
+- `Covers/<title>/...` (albums: `Covers/[Various Songs]/...`)
 - `Crap/<artist>/...`
-- `Holidays/<holiday>/...`
+- `Holidays/<title>/...` (albums: `Holidays/[Various Songs]/...`)
 - `Meditation/<artist>/...`
 - `Soundtracks/<franchise>/...`
 
