@@ -230,6 +230,10 @@ filetote:
   pairing:
     enabled: yes      # same-named files (lyrics .lrc) follow their track
   exclude:
+    # Note: filetote tells music from artifacts by extension, and its list
+    # misses these. Without this, a skipped .mp4 track (e.g. from ytimport)
+    # would be swept into the album folder as an artifact.
+    extensions: .mp4 .m4b .aif .oga
     filenames: album.nfo artist.nfo Thumbs.db .DS_Store
   paths:
     # Keep subfolders (Scans/, Artwork/) rather than flattening them.

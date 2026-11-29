@@ -110,3 +110,19 @@ See musicbrainz-writer-credits.md for the proposed `writer_as_composer` option.
 deprecated and will be removed in beets 3.0 (line 100:
 `lib.albums(decargs(args))` → `lib.albums(args)`). A one-line PR; upstream
 merged the `genres` list port in March 2026, so it is still maintained.
+
+## beets-filetote
+
+Version 1.3.7. `path_utils.discover_artifacts()` treats a file as music only
+if its extension is a key of `mediafile.TYPES`. But those keys are format
+names (`mp3`, `aac`, `alac`, `asf`, `aiff`...), not extensions. filetote
+patches in `m4a`, `wma` and `wave` (`_register_pluginload_handling`), but
+`.mp4`, `.aif`, `.oga` and (without the audible plugin) `.m4b` tracks are
+still taken for artifacts. With `extensions: .*`, a beets-imported `.mp4`
+track is queued as an artifact; in move mode it is already gone, so the log
+says "Artifact `04 The Blurb.mp4` no longer exists". Worse, a skipped track
+gets moved into the album folder, and copy mode copies the track twice.
+
+Fix: skip files that are items of the import task, rather than guessing
+from the extension (or at least add `mp4`, `aif`, `oga`, `m4b`).
+Workaround here: `filetote: exclude: extensions:` in `config.yaml`.
