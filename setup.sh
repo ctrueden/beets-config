@@ -35,8 +35,8 @@ test -d "$beets_code/beetle" ||
 beets_plus_extras="beets[discogs,embedart,fetchart,lyrics,web]"
 #beets_version=2.14.1
 #beets_install_string="$beets_plus_extras==$beets_version"
-beets_repo=beetbox/beets
-beets_rev=61ae14e0f7291df1588b300b2ac72072bb697950
+beets_repo=ctrueden/beets
+beets_rev=4e84574e55d4f38f30bba15ae04f0fb3833772a3
 beets_install_string="$beets_plus_extras @ git+https://github.com/$beets_repo@$beets_rev"
 filetote_version=1.3.7
 romanize_version=0.1.0
