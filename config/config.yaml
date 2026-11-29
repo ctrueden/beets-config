@@ -85,6 +85,9 @@ plugins:
 
   # -- Third party plugins --
 
+  - categorize      # [PASSIVE] on import, ask for category and the fields
+                    # ctrpaths needs for it (beetsplug/categorize.py here)
+
   - romanize        # beet romanize [query] - fetch Latin artist names and
                     # pseudo-release titles for ctrpaths
                     # https://github.com/ctrueden/beets-romanize
@@ -160,6 +163,31 @@ item_fields:
   safetitle:        import ctrpaths; return ctrpaths.safetitle(db_obj)
   safeartist:       import ctrpaths; return ctrpaths.safeartist(db_obj)
   disc_and_track:   import ctrpaths; return ctrpaths.disc_and_track(db_obj)
+
+# What to ask for on import: each category's follow-up fields, and where
+# suggestions come from. Mapping files in data/ are named after their field.
+categorize:
+  unset: Artists
+  datadir: ../data
+  categories:
+    Artists: {optional: [nationality]}
+    A Cappella: {}
+    Anthems: {required: [subcategory]}
+    Children: {optional: [subcategory]}
+    Classical: {}
+    Comedy: {}
+    Covers: {}
+    Crap: {}
+    Holidays: {required: [holiday]}
+    Meditation: {}
+    Soundtracks: {required: [franchise, avmedia], optional: [subcategory]}
+  fields:
+    franchise: {match: album}
+    avmedia: {like: [franchise, category]}
+    holiday: {like: category}
+    nationality:
+      from: script
+      map: {Jpan: Japanese, Kore: Korean, Thai: Thai, Hans: Chinese, Hant: Chinese}
 
 # Latin-script paths: prefer a transliteration (romaji) from a MusicBrainz
 # pseudo-release, then an English translation, then cutlet's

@@ -49,6 +49,34 @@ Naming schemes:
 
 See `ctrpaths` logic for full details.
 
+## Importing
+
+The `categorize` plugin (`beetsplug/categorize.py`) asks for the category
+after you pick a match, then only for the fields that category needs (see
+`categorize:` in `config.yaml`):
+
+```
+Categorize:
+  Artists  A Cappella  Anthems  Children  Classical  Comedy  ...  Soundtracks
+  (Tab completes; Enter = Artists; = repeats category=Soundtracks, ...)
+  category [Artists]: so
+  franchise [Castlevania]:
+  avmedia [Video Games]:
+  subcategory (optional):
+  -> Soundtracks/Castlevania/(1993) Konami - Akumajo Dracula X_ Rondo of Blood Original Soundtrack
+➜ [A]ccept, Redo, Leave as is?
+```
+
+- Enter accepts the suggestion in brackets, `-` leaves a field unset, and
+  Tab completes values already in the library. A unique prefix picks a
+  category (`so`).
+- `=` repeats the previous album's answers, for a batch of similar albums.
+- Franchises are suggested from `data/franchise.txt` (title :: franchise)
+  and existing franchises; `avmedia` and `holiday` from other albums with
+  the same franchise or category; `nationality` from the script.
+- Fields given with `--set` are not asked for. Nothing is asked with `-q`
+  or when re-importing with `-L`.
+
 ## Import examples
 
 ```

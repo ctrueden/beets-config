@@ -16,6 +16,12 @@ schemes and the FAQ on fixing locations, metadata and romanization.
   `config.yaml` wires up under `album_fields`/`item_fields`. It is installed
   editable by `setup.py`. All romanization is delegated to beets-romanize
   (`beetsplug.romanize.text`).
+- `beetsplug/categorize.py` is the `categorize` plugin: on import it asks
+  for `category` and that category's follow-up fields, per `categorize:`
+  in `config.yaml`. It is meant to be general (no library knowledge in the
+  code) so it can be published later. `data/<field>.txt` files map titles
+  to suggested values. It is installed with ctrpaths; `beetsplug` is a
+  namespace package, so it must never get an `__init__.py`.
 - `issues/` holds Curtis's writeups of open problems and ideas. Keep them
   current: when a change resolves (part of) an issue, update or delete that
   file in the same commit. `issues/upstream-prs.md` lists bugs found in beets
@@ -23,7 +29,7 @@ schemes and the FAQ on fixing locations, metadata and romanization.
 - `specs/` holds implementation plans for larger efforts, such as
   `specs/cloudsync.md` (syncing with cloud music services).
 - `bin/` has ad-hoc tidying scripts (`beets-checkup` is the top-level one).
-  `data/` has genre and franchise lists. `beets-flask/` has config for a
+  `data/` has the genre list and categorize's mapping files. `beets-flask/` has config for a
   beets-flask container, which has not been used in a long time.
 - `.local/` (gitignored) is Curtis's local-only scratch: notes, specs, TSVs.
   Read it if relevant, but do not move it into the repo.
