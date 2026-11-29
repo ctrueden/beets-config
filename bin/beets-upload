@@ -1,0 +1,34 @@
+#!/bin/sh
+
+# Uploads items that were never uploaded to iBroadcast.
+#
+# Note: we select on the absence of ib_uploadtime rather than an import date,
+# because a plain "beet ib-upload" re-uploads anything whose mtime is newer
+# than ib_uploadtime (e.g. after a library-wide tag rewrite), which loses the
+# play history. Pass -p for a dry run. Extra arguments are added to the query.
+
+set -e
+
+query='^ib_uploadtime::.'
+pretend=
+if [ "$1" = -p ]
+then
+  pretend=1
+  shift
+fi
+
+count=$(beet ls -f x "$query" "$@" | wc -l)
+echo "Items never uploaded: $count"
+test "$count" -gt 0 || exit 0
+
+# Note: a missing file (e.g. unmounted NAS) must abort, not produce errors.
+beet ls -p "$query" "$@" | while IFS= read -r p
+do
+  test -e "$p" || { echo "Missing file, aborting: $p" >&2; exit 1; }
+done
+
+if [ -n "$pretend" ]; then
+  beet ib-upload -p "$query" "$@"
+else
+  beet -v ib-upload "$query" "$@"
+fi
