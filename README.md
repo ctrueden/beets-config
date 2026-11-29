@@ -41,9 +41,9 @@ Naming schemes:
 - `Children/<subcategory>/...`
 - `Classical/<composer>/...`
 - `Comedy/<artist>/...`
-- `Covers/<title>/...` (albums: `Covers/[Various Songs]/...`)
+- `Covers/<title>/...` (albums: `Covers/[Various Songs]/...`; `subcategory` overrides)
 - `Crap/<artist>/...`
-- `Holidays/<title>/...` (albums: `Holidays/[Various Songs]/...`)
+- `Holidays/<title>/...` (albums: `Holidays/[Various Songs]/...`; `subcategory` overrides)
 - `Meditation/<artist>/...`
 - `Soundtracks/<franchise>/...`
 

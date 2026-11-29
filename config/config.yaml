@@ -176,9 +176,9 @@ categorize:
     Children: {optional: [subcategory]}
     Classical: {}
     Comedy: {}
-    Covers: {}
+    Covers: {optional: [subcategory]}
     Crap: {}
-    Holidays: {required: [holiday]}
+    Holidays: {required: [holiday], optional: [subcategory]}
     Meditation: {}
     Soundtracks: {required: [franchise, avmedia], optional: [subcategory]}
   fields:
