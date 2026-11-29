@@ -77,6 +77,14 @@ Categorize:
 - Fields given with `--set` are not asked for. Nothing is asked with `-q`
   or when re-importing with `-L`.
 
+To re-categorize music already in the library, `beet categorize <query>`
+asks the same questions for each matching album (or singleton, with `-s`),
+with its current values as defaults. It shows the changes and the new path,
+then moves the files once you accept. Switching to another category unsets
+the fields the new category does not use. `-p` only shows the changes, and
+`-M` changes the database without moving files. It does not write tags, so
+iBroadcast does not re-upload anything.
+
 ## Import examples
 
 ```
@@ -105,7 +113,9 @@ as-is.
 
 ### A track or album ended up in the wrong place. How do I fix it?
 
-Set the fields that drive `ctrpaths`, and beets moves the files to match:
+Set the fields that drive `ctrpaths`, and beets moves the files to match.
+`beet categorize album:'Final Fantasy VI'` asks for them; or set them
+directly:
 
 ```
 beet modify -a album:'Final Fantasy VI' category=Soundtracks avmedia='Video Games' franchise='Final Fantasy'

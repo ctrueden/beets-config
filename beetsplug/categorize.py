@@ -2,8 +2,10 @@
 
 On import, asks for a category (a flexible attribute, `category` by
 default), then only for the follow-up fields that category needs, with
-suggested values and tab completion. Everything specific to a library lives
-in the plugin's config:
+suggested values and tab completion. `beet categorize <query>` asks the same
+for albums (or, with -s, singletons) already in the library, with their
+current values as defaults, and moves them. Everything specific to a
+library lives in the plugin's config:
 
     categorize:
       field: category          # the attribute that picks the rule
@@ -155,7 +157,95 @@ class CategorizePlugin(BeetsPlugin):
             return False
         return task.choice_flag in (Action.APPLY, Action.ASIS, Action.RETAG)
 
+    # -- The categorize command --
+
+    def commands(self):
+        cmd = ui.Subcommand(
+            'categorize',
+            help='ask for the category and its fields of library music')
+        cmd.parser.add_option(
+            '-s', '--singletons', action='store_true',
+            help='categorize singletons instead of albums')
+        cmd.parser.add_option(
+            '-p', '--pretend', action='store_true',
+            help='ask and show the changes, but do not make them')
+        cmd.parser.add_option(
+            '-M', '--nomove', dest='move', action='store_false', default=True,
+            help='change the database but do not move files')
+        cmd.parser.usage += ' [QUERY...]'
+        cmd.func = self.categorize_cmd
+        return [cmd]
+
+    def categorize_cmd(self, lib, opts, args):
+        self.lib = lib
+        if opts.singletons:
+            objs = list(lib.items(args + ['singleton:true']))
+        else:
+            objs = list(lib.albums(args))
+        if not objs:
+            kind = 'singletons' if opts.singletons else 'albums'
+            ui.print_(f'No matching {kind}.')
+            return
+        for n, obj in enumerate(objs, 1):
+            ui.print_(f'\n[{n}/{len(objs)}] {obj}')
+            if not self._categorize(lib, obj, opts):
+                return
+
+    def _categorize(self, lib, obj, opts):
+        """Ask for and apply one object's values; False means quit."""
+        names = [self.field] + self.managed_fields()
+        while True:
+            current = {k: obj.get(k) for k in names if obj.get(k)}
+            now = ', '.join(f'{k}={v}' for k, v in current.items())
+            old = _relpath(lib, obj.path)
+            ui.print_(f'  now: {now or "uncategorized"}')
+            ui.print_(f'  in:  {old}')
+            answers = self._ask_values(obj, {}, current)
+            changes = _changes(answers, current)
+            if not changes:
+                ui.print_('  No changes.')
+                return True
+            for k, v in changes.items():
+                ui.print_(f'  {k}: {current.get(k) or "-"} -> {v or "-"}')
+            _apply(obj, changes)
+            new = self._library_preview(lib, obj, changes)
+            if new and new != old:
+                ui.print_(f'  -> {new}')
+            if opts.pretend:
+                obj.load()
+                return True
+            choice = ui.input_options(('Accept', 'Redo', 'Skip', 'Quit'),
+                                      default='a')
+            if choice == 'a':
+                self._remember(answers)
+                with lib.transaction():
+                    obj.try_sync(write=False, move=opts.move)
+                return True
+            obj.load()  # Discards the changes.
+            if choice != 'r':
+                return choice == 's'
+
+    def _library_preview(self, lib, obj, changes):
+        """Where music in the library would go, given unstored changes."""
+        if isinstance(obj, Item):
+            return self._destination(lambda: obj.destination(
+                relative_to_libdir=True))
+        item = next(iter(obj.items()), None)
+        if item is None:
+            return None
+        sample = _preview_item(lib, item, changes=changes, album=obj)
+        dest = self._destination(lambda: sample.destination(
+            relative_to_libdir=True))
+        return os.path.dirname(dest) if dest else None
+
     # -- Prompting --
+
+    def managed_fields(self):
+        """Every field that some category asks for."""
+        names = []
+        for category in self.categories():
+            names += [n for n, _ in self.rule(category) if n not in names]
+        return names
 
     def ask(self, session, task):
         """Ask for values for the task; return the fields to set."""
@@ -166,9 +256,13 @@ class CategorizePlugin(BeetsPlugin):
                       if required and name not in given]
             if not needed:
                 return {}
+        item, data = _task_source(task)
+        obj = _preview_item(session.lib, item, data)
         while True:
-            values = self._ask_values(session, task, given)
-            dest = self.preview(session, task, {**given, **values})
+            ui.print_('Categorize:')
+            answers = self._ask_values(obj, given, {})
+            values = {k: v for k, v in answers.items() if v is not None}
+            dest = self._task_preview(session, task, {**given, **values})
             if dest:
                 ui.print_(f'  -> {dest}')
             if not values:
@@ -176,51 +270,74 @@ class CategorizePlugin(BeetsPlugin):
             choice = ui.input_options(('Accept', 'Redo', 'Leave as is'),
                                       default='a')
             if choice == 'a':
-                self._last = values
+                self._remember(answers)
                 return values
             if choice == 'l':
                 return {}
 
-    def _ask_values(self, session, task, given):
-        obj = self._sample_item(session, task)
-        ui.print_('Categorize:')
+    def _remember(self, answers):
+        self._last = {k: v for k, v in answers.items() if v is not None}
+
+    def _ask_values(self, obj, given, current):
+        """Ask for the fields; return field -> value, or None for unset.
+
+        Fields in `given` (set with --set) are not asked for, and `current`
+        holds the values already set, which become the defaults.
+        """
         if self.field in given:
             category = given[self.field]
             asked_category = False
         else:
-            category = self._ask_category()
+            category = self._ask_category(current.get(self.field))
             if category is REPEAT:
-                return {k: v for k, v in self._last.items() if k not in given}
+                answers = {k: v for k, v in self._last.items()
+                           if k not in given}
+                return self._drop_unused(answers, current)
             asked_category = True
 
-        values = {}
-        if asked_category and category != self.unset:
-            values[self.field] = category
+        answers = {}
+        if asked_category:
+            answers[self.field] = None if category == self.unset else category
         for name, required in self.rule(category):
             if name in given or (not asked_category and not required):
                 continue
-            known = {**given, **values}
+            known = {**current, **given,
+                     **{k: v for k, v in answers.items() if v}}
             suggestion = self.suggest(name, obj, known)
-            value = self._ask_field(name, required, suggestion)
-            if value:
-                values[name] = value
-        return values
+            default = current.get(name) or suggestion
+            other = suggestion if suggestion != default else None
+            answers[name] = self._ask_field(name, required, default, other)
+        return self._drop_unused(answers, current)
 
-    def _ask_category(self):
+    def _drop_unused(self, answers, current):
+        """When the category changes, unset fields the new one lacks."""
+        if self.field not in answers:
+            return answers
+        category = answers[self.field]
+        if category == (current.get(self.field) or None):
+            return answers
+        used = {name for name, _ in self.rule(category or self.unset)}
+        for name in self.managed_fields():
+            if name not in used and current.get(name):
+                answers.setdefault(name, None)
+        return answers
+
+    def _ask_category(self, current=None):
+        default = current or self.unset
         categories = self.categories()
         if self.unset not in categories:
             categories = [self.unset] + categories
         ui.print_('  ' + '  '.join(categories))
-        hints = ['Tab completes', f'Enter = {self.unset}']
+        hints = ['Tab completes', f'Enter = {default}']
         if self._last:
             last = ', '.join(f'{k}={v}' for k, v in self._last.items())
             hints.append(f'{REPEAT} repeats {last}')
         ui.print_(f'  ({"; ".join(hints)})')
         while True:
             with _completion(categories):
-                answer = ui.input_(f'  {self.field} [{self.unset}]:').strip()
+                answer = ui.input_(f'  {self.field} [{default}]:').strip()
             if not answer:
-                return self.unset
+                return default
             if answer == REPEAT and self._last:
                 return REPEAT
             matches = _prefix_matches(answer, categories)
@@ -232,22 +349,24 @@ class CategorizePlugin(BeetsPlugin):
             if ui.input_yn(f'  New {self.field} "{answer}"? (y/n)'):
                 return answer
 
-    def _ask_field(self, name, required, suggestion):
+    def _ask_field(self, name, required, default, suggestion=None):
         options = self.completions(name)
-        if suggestion:
-            prompt = f'  {name} [{suggestion}]:'
+        if default:
+            prompt = f'  {name} [{default}]:'
         elif required:
             prompt = f'  {name}:'
         else:
             prompt = f'  {name} (optional):'
+        if suggestion:
+            prompt = f'{prompt[:-1]} (suggested: {suggestion}):'
         while True:
             with _completion(options):
                 answer = ui.input_(prompt).strip()
             if answer == SKIP:
                 return None
             if not answer:
-                if suggestion or not required:
-                    return suggestion
+                if default or not required:
+                    return default
                 ui.print_(f'  {name} is needed here; enter {SKIP} to skip.')
                 continue
             # Adopt the library's spelling of a known value.
@@ -322,52 +441,80 @@ class CategorizePlugin(BeetsPlugin):
 
     # -- Path preview --
 
-    def _sample_item(self, session, task, values=None):
-        """A copy of the task's first item with the chosen metadata.
-
-        For an album, the copy belongs to a stand-in album that is never
-        stored, so path templates see album-level fields as they will be.
-        """
+    def _task_preview(self, session, task, values):
+        """Where imported music would go, relative to the library."""
+        item, data = _task_source(task)
+        album = None
         if task.is_album:
-            if task.choice_flag is Action.APPLY and task.match:
-                pairs = sorted(task.match.merged_pairs,
-                               key=lambda p: (p[1].get('disc') or 0,
-                                              p[1].get('track') or 0))
-                item, data = pairs[0]
-            else:
-                item, data = task.items[0], {}
-        else:
-            item = task.item
-            data = (task.match.info.item_data
-                    if task.choice_flag is Action.APPLY and task.match
-                    else {})
-        sample = _PreviewItem(session.lib)
-        sample._values_fixed = item._values_fixed.copy()
-        sample._values_flex = item._values_flex.copy()
-        sample.update(data)
-        sample.update(values or {})
-        # Note: Path templates need stored objects (an id), but nothing
-        # stored has this one; the importer has not added the music yet.
-        sample.id = sample.id or PREVIEW_ID
-        if task.is_album:
+            # Note: The importer has not added the album yet, so path
+            # templates get a stand-in that is never stored.
+            sample = _preview_item(session.lib, item, data)
             album = Album(session.lib)
             album.update({k: sample[k] for k in Album.item_keys if k in sample})
-            album.update(values or {})
+            _apply(album, values)
             album.id = PREVIEW_ID
-            sample._preview_album = album
-            # Note: Any album ID makes beets use the album path formats.
-            sample.album_id = sample.album_id or PREVIEW_ID
-        return sample
+        sample = _preview_item(session.lib, item, data, values, album)
+        dest = self._destination(lambda: sample.destination(
+            relative_to_libdir=True))
+        return os.path.dirname(dest) if dest and task.is_album else dest
 
-    def preview(self, session, task, values):
-        """Where the music would go, relative to the library directory."""
-        sample = self._sample_item(session, task, values)
+    def _destination(self, compute):
         try:
-            dest = displayable_path(sample.destination(relative_to_libdir=True))
+            return displayable_path(compute())
         except Exception as exc:
             self._log.debug('cannot preview path: {}', exc)
             return None
-        return os.path.dirname(dest) if task.is_album else dest
+
+
+def _task_source(task):
+    """The task's first item, and the metadata the import will apply."""
+    applying = task.choice_flag is Action.APPLY and task.match
+    if not task.is_album:
+        return task.item, task.match.info.item_data if applying else {}
+    if not applying:
+        return task.items[0], {}
+    pairs = sorted(task.match.merged_pairs,
+                   key=lambda p: (p[1].get('disc') or 0, p[1].get('track') or 0))
+    return pairs[0]
+
+
+def _preview_item(lib, item, data=None, changes=None, album=None):
+    """An unstored copy of the item with the data and changes applied.
+
+    With an album (stored or not, with unstored changes), path templates
+    see the album's fields through the copy.
+    """
+    sample = _PreviewItem(lib)
+    sample._values_fixed = item._values_fixed.copy()
+    sample._values_flex = item._values_flex.copy()
+    sample.update(data or {})
+    _apply(sample, changes or {})
+    # Note: Path templates need stored objects (an id); none has this one.
+    sample.id = sample.id or PREVIEW_ID
+    if album is not None:
+        sample._preview_album = album
+        # Note: Any album ID makes beets use the album path formats.
+        sample.album_id = sample.album_id or PREVIEW_ID
+    return sample
+
+
+def _apply(obj, changes):
+    """Set the fields, removing those whose value is None."""
+    for key, value in changes.items():
+        if value is not None:
+            obj[key] = value
+        elif key in obj:
+            del obj[key]
+
+
+def _changes(answers, current):
+    return {k: v for k, v in answers.items()
+            if (v or None) != (current.get(k) or None)}
+
+
+def _relpath(lib, path):
+    return os.path.relpath(displayable_path(path),
+                           displayable_path(lib.directory))
 
 
 class _PreviewItem(Item):

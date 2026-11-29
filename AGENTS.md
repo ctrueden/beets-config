@@ -16,9 +16,10 @@ schemes and the FAQ on fixing locations, metadata and romanization.
   `config.yaml` wires up under `album_fields`/`item_fields`. It is installed
   editable by `setup.py`. All romanization is delegated to beets-romanize
   (`beetsplug.romanize.text`).
-- `beetsplug/categorize.py` is the `categorize` plugin: on import it asks
-  for `category` and that category's follow-up fields, per `categorize:`
-  in `config.yaml`. It is meant to be general (no library knowledge in the
+- `beetsplug/categorize.py` is the `categorize` plugin: on import, and
+  for library music with `beet categorize <query>`, it asks for `category`
+  and that category's follow-up fields, per `categorize:` in
+  `config.yaml`. It is meant to be general (no library knowledge in the
   code) so it can be published later. `data/<field>.txt` files map titles
   to suggested values. It is installed with ctrpaths; `beetsplug` is a
   namespace package, so it must never get an `__init__.py`.

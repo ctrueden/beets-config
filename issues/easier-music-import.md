@@ -19,15 +19,12 @@ And probably other things, pending testing on real-world to-be-imported music.
 
 On the command line, the `categorize` plugin (`beetsplug/categorize.py`)
 now asks for these fields during import, so they no longer need to be
-remembered and passed with `--set`. A GUI could read the same
+remembered and passed with `--set`, and `beet categorize <query>` asks for
+them for music already in the library. A GUI could read the same
 `categorize:` rules from `config.yaml`.
 
 Still to do:
 
-- `beet categorize <query>`: the same prompts for music already in the
-  library, prefilled with the current values, showing the old and new
-  paths. It must update the items too, not only the album: imports set the
-  fields on both, and an item's own value wins over its album's.
 - `beet categorize --check`: report inconsistencies for `beets-checkup`,
   such as Soundtracks without a franchise, `avmedia` outside Soundtracks,
   and franchise spellings that differ from `data/franchise.txt` (which
