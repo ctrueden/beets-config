@@ -21,11 +21,39 @@ SoundTrack` has 22 of the 97 tracks. All 22 files carry the same
   candidates (`rec_gap_thresh`) beets shows the whole list instead of an
   "Apply?" prompt.
 
+## Singletons
+
+The same thing happens with `beet import -s`, for a different reason.
+
+Example: `~/tagged/Covers/Various Artists/Forces' Sweethearts_ 23 Songs
+From the Heart-Throbs of Word War II (Mono Recordings, 1939-1944)/18 Anne
+Shelton - Lili Marlene.mp3`, the only track of its album in the folder.
+
+* In singleton mode beets ignores `mb_albumid`. `tag_item` looks up only
+  the embedded recording ID (`mb_trackid`, here
+  `3b0ba15c-d34f-4e1c-b05a-851cc3269b1e`), then adds text-search
+  candidates from every metadata source.
+* The ID match scored only 73.8% (≠ title, artist, data source), because
+  MusicBrainz titles the recording "Lilli Marlene (englisch) ℗ 1944" and
+  credits "Anne Shelton, Stanley Black & His Orchestra". There is no
+  `missing_tracks` penalty here. The text and data-source differences are
+  enough to keep it below "strong", so beets lists 15 candidates.
+* To tell the ID match apart from the others: it is the only candidate
+  without `id` among its differences. beets adds that penalty to any
+  candidate whose recording ID differs from `mb_trackid`.
+* Pitfall: in ID3 files, Picard writes the recording ID to a `UFID` frame,
+  which `mediainfo` does not show. `mediainfo` does show "MusicBrainz
+  Release Track Id" (`mb_releasetrackid`), but that ID is a different
+  thing. Pasting it at the `I` prompt gives "No matching recordings found".
+  Get the recording ID with `beet info -f '$mb_trackid' <file>`.
+
 ## Workarounds
 
-* `beet import -S <mb_albumid> <dir>` limits the lookup to that ID.
-* At the candidate prompt, press `I` and paste the ID (or pick the 44%
-  candidate, which should be first).
+* `beet import -S <mb_albumid> <dir>` limits the lookup to that ID. For a
+  singleton, `beet import -s -S <mb_trackid> <file>` does the same.
+* At the candidate prompt, press `I` and paste the ID (or pick the ID-match
+  candidate: for an album, the 44% one, which should be first; for a
+  singleton, the one without an `id` difference).
 
 ## Possible fixes
 
@@ -53,7 +81,8 @@ On `import_task_start` (sent just before `lookup_candidates` in
 `mb_albumid`, limit that task's lookup to that ID, as if `-S` had been
 passed. That gives a single candidate, so beets offers "Apply" on it.
 Albums with no ID, or with mixed IDs, are unaffected. If the embedded ID
-is wrong, `E` still searches by name.
+is wrong, `E` still searches by name. For a singleton task, do the same
+with the item's `mb_trackid` (`tag_item` takes `search_ids` too).
 
 Catch: beets only takes `search_ids` session-wide
 (`session.config["search_ids"]`), so the plugin would have to override
