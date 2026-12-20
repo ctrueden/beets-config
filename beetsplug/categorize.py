@@ -38,7 +38,7 @@ from contextlib import contextmanager
 
 from unidecode import unidecode
 
-from beets import config, ui
+from beets import config, plugins, ui
 from beets.importer import Action
 from beets.library import Album, Item
 from beets.plugins import BeetsPlugin
@@ -258,6 +258,7 @@ class CategorizePlugin(BeetsPlugin):
                 return {}
         item, data = _task_source(task)
         obj = _preview_item(session.lib, item, data)
+        self._fetch_names(obj)
         while True:
             ui.print_('Categorize:')
             answers = self._ask_values(obj, given, {})
@@ -274,6 +275,18 @@ class CategorizePlugin(BeetsPlugin):
                 return values
             if choice == 'l':
                 return {}
+
+    def _fetch_names(self, obj):
+        """Have beets-romanize look up the item's artist names, if needed."""
+        # Note: beets-romanize looks names up in its import stage, which runs
+        # after this prompt, so without this the path preview would show
+        # mechanical romanizations (이브 -> ibeu) of names it does not know yet.
+        for plugin in plugins.find_plugins():
+            if plugin.name == 'romanize' and hasattr(plugin, 'fetch_names'):
+                try:
+                    plugin.fetch_names([obj])
+                except Exception as exc:
+                    self._log.debug('cannot fetch Latin names: {}', exc)
 
     def _remember(self, answers):
         self._last = {k: v for k, v in answers.items() if v is not None}
