@@ -201,6 +201,7 @@ romanize:
   languages: [eng]
   prefer: transliteration
   overrides:
+    이브: EVE
     早乙女乱馬: Ranma Saotome
     天道あかね: Akane Tendo
     渡辺博也: Hiroya Watanabe
