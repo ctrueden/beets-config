@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""
+Import album folders by the catalog number in their names.
+
+Each folder with audio files under the given roots whose name contains a
+catalog number in braces, such as "... {ANZB-3182}" or "... {SVWC-7175~6}",
+is looked up on MusicBrainz. A folder is "simple" when exactly one release
+has that catalog number, its track count matches the folder's audio files,
+and the release is not already in the library.
+
+By default this prints the plan. With --run it calls
+`beet import --search-id <MBID> <folder>` for each simple folder, one at a
+time, so beets still shows the match and asks for confirmation. A box set
+split into subfolders without catalog numbers ("Disc 1", "P3D") counts as
+one album and is imported with --flat.
+
+Lookups are cached in $XDG_CACHE_HOME/import-by-catno.json, so a rerun does
+not hit MusicBrainz again (use --refresh to redo them).
+"""
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+AUDIO = {".flac", ".mp3", ".m4a", ".ogg", ".opus", ".wav", ".ape", ".wv", ".aiff"}
+UA = "import-by-catno/0.1 ( beets-config )"
+CACHE = os.path.join(
+    os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")),
+    "import-by-catno.json",
+)
+
+
+def norm(s):
+    return re.sub(r"[^A-Z0-9]", "", s.upper())
+
+
+def catno(folder):
+    """Return the first catalog number of a folder name, or None."""
+    m = re.findall(r"\{([^}]*)\}", os.path.basename(folder))
+    if not m or "no cat" in m[-1].lower():
+        return None
+    # Note: "SVWC-7175~6" names a two-disc set; MusicBrainz may store it
+    # as "SVWC-7175~6" or "SVWC-7175", so match on the first number.
+    return re.split(r"[~～]", m[-1])[0].strip() or None
+
+
+def album_dirs(roots):
+    """Yield (folder, audio file count, whether audio is in subfolders)."""
+    albums = {}
+    for root in roots:
+        for d, subdirs, files in os.walk(root):
+            subdirs.sort()
+            n = sum(1 for f in files if os.path.splitext(f)[1].lower() in AUDIO)
+            if not n:
+                continue
+            # Note: A box set split into subfolders ("Disc 1", "P3D") has
+            # its catalog number only on the parent folder, so treat the
+            # nearest ancestor that has one as the album.
+            album = d
+            while not catno(album) and os.path.dirname(album) != album \
+                    and os.path.abspath(album) != os.path.abspath(root):
+                album = os.path.dirname(album)
+            if not catno(album):
+                album = d
+            count, nested = albums.get(album, (0, False))
+            albums[album] = (count + n, nested or album != d)
+    for album, (n, nested) in albums.items():
+        yield album, n, nested
+
+
+def search(cat):
+    """Return releases whose catalog number matches, or None on error."""
+    query = urllib.parse.quote(f'catno:"{cat}"')
+    url = f"https://musicbrainz.org/ws/2/release/?fmt=json&limit=25&query={query}"
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    for attempt in range(10):
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                releases = json.load(resp)["releases"]
+            break
+        except (urllib.error.URLError, TimeoutError, ValueError):
+            # Note: MusicBrainz answers 503 when its global rate limit is
+            # hit, even if we stay under one request per second.
+            time.sleep(min(2 + 2 * attempt, 15))
+    else:
+        return None
+    hits = []
+    for r in releases:
+        cats = [li.get("catalog-number") or "" for li in r.get("label-info", [])]
+        if any(norm(c).startswith(norm(cat)) for c in cats):
+            hits.append({
+                "id": r["id"],
+                "title": r.get("title", ""),
+                "date": r.get("date", ""),
+                "tracks": sum(m.get("track-count", 0) for m in r.get("media", [])),
+            })
+    return hits
+
+
+def library_ids():
+    out = subprocess.run(
+        ["beet", "ls", "-a", "-f", "$mb_albumid", "mb_albumid::."],
+        capture_output=True, text=True, check=True,
+    ).stdout
+    return set(out.split())
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
+    p.add_argument("roots", nargs="+", help="folders to scan")
+    p.add_argument("--run", action="store_true", help="import the simple folders")
+    p.add_argument("--refresh", action="store_true", help="ignore cached lookups")
+    args = p.parse_args()
+
+    cache = {}
+    if os.path.exists(CACHE) and not args.refresh:
+        with open(CACHE) as f:
+            cache = json.load(f)
+    in_library = library_ids()
+
+    groups = {k: [] for k in ("simple", "in-library", "track-count", "multiple",
+                              "not-found", "error", "no-catno")}
+    nested = {}
+    for d, n, nested[d] in album_dirs(args.roots):
+        cat = catno(d)
+        if not cat:
+            groups["no-catno"].append((d, ""))
+            continue
+        if cat not in cache:
+            print(f"Looking up {cat}...", file=sys.stderr)
+            hits = search(cat)
+            time.sleep(1.1)
+            if hits is None:
+                groups["error"].append((d, cat))
+                continue
+            cache[cat] = hits
+            with open(CACHE, "w") as f:
+                json.dump(cache, f, indent=1)
+        hits = cache[cat]
+        if not hits:
+            groups["not-found"].append((d, cat))
+        elif len(hits) > 1:
+            groups["multiple"].append((d, ", ".join(
+                f"{h['id']} ({h['date']}, {h['tracks']} tracks)" for h in hits)))
+        elif hits[0]["tracks"] != n:
+            groups["track-count"].append(
+                (d, f"{n} files, {hits[0]['tracks']} on MusicBrainz {hits[0]['id']}"))
+        elif hits[0]["id"] in in_library:
+            groups["in-library"].append((d, hits[0]["id"]))
+        else:
+            groups["simple"].append((d, hits[0]["id"]))
+
+    for name, items in groups.items():
+        if not items or (name == "simple" and args.run):
+            continue
+        print(f"==> {name} ({len(items)})")
+        for d, info in items:
+            print(f"{d}\n    {info}" if info else d)
+        print()
+
+    if not args.run:
+        print(f"{len(groups['simple'])} simple folders; rerun with --run to import them.")
+        return
+
+    failed = []
+    for i, (d, mbid) in enumerate(groups["simple"], 1):
+        print(f"==> [{i}/{len(groups['simple'])}] {d}", flush=True)
+        flat = ["--flat"] if nested[d] else []
+        if subprocess.run(["beet", "import", *flat, "--search-id", mbid, d]).returncode:
+            failed.append(d)
+    if failed:
+        print("==> beet import failed for:")
+        print("\n".join(failed))
+
+
+if __name__ == "__main__":
+    main()
