@@ -20,7 +20,11 @@ What exists now (beets 2.14):
   `yt_id`.
 * Nothing records track-level IDs from several sources, or links items
   that aren't on MusicBrainz.
+* ISRCs, the exact way to find a track on Spotify, were missing from 96%
+  of items in the DB. `bin/backfill-isrc` fills them in from file tags
+  and MusicBrainz without writing files.
 
 `specs/cloudsync.md` plans the rest: a beets-cloudsync plugin that links
 items and albums to Spotify, YouTube Music and iBroadcast (one or more
-accounts each), and syncs playlists, liked songs and saved albums.
+accounts each), and syncs playlists, liked songs and saved albums. It
+starts with one-way upload of local playlists, for sharing.

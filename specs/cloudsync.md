@@ -343,30 +343,49 @@ Still open:
 
 ## Phases
 
-Each phase ends usable on its own.
+Each phase ends usable on its own. The first goal is sharing: a public
+playlist on one's own account can be shared with anyone, so one remote per
+service is enough until phase 5. Linking is driven by playlists (about
+1,260 distinct tracks across 83 M3Us in December 2026), not the whole
+library (59,000 items).
 
 1. **YouTube import.** The ytimport contributions above. Mostly done;
    tested on an art track, an official music video and an album video
    with chapters.
-2. **Core and Spotify.**
+2. **ISRC backfill.** Only 4% of items had an `isrc` in the DB (December
+   2026), though 97% have a MusicBrainz recording ID. `bin/backfill-isrc`
+   fills it in from file tags, then MusicBrainz, DB only (no file writes),
+   starting with playlist tracks.
+3. **Core and Spotify upload.**
    - Scaffold beets-cloudsync: plugin, config, remote resolution, state
      directory, entry point loading.
+   - Spotify adapter: auth, linking (ISRC, album context, fuzzy),
+     playlist create and replace.
+   - Commands: `remotes`, `auth`, `link`, `coverage`, and `pl --upload`
+     as a one-way push that replaces the remote playlist's tracks and
+     prints its share URL. Unlinked tracks are skipped and reported.
+   - `link` accepts `-l playlist`, and `pl --upload` links the playlist's
+     unlinked tracks first.
+4. **YouTube Music upload.** Adapter, including art-track vs. video ID
+   handling. `coverage` then answers which service suits each playlist.
+5. **Two-way sync.**
    - Port the merge engine from beets-ibroadcast, with placeholders,
      local-only entries and special collections. Test it against an
      in-memory fake adapter: this is where most of the tests go.
-   - Spotify adapter: auth, linking (ISRC, album context, fuzzy),
-     playlists, liked songs, saved albums.
-   - Commands: `remotes`, `auth`, `link`, `coverage`, `pl`, `lib`.
-   - Try it with two remotes (`spotify-curtis` and a family account) on
-     small test playlists before pointing it at real ones.
-3. **YouTube Music.** Adapter, including art-track vs. video ID handling.
-4. **iBroadcast on the core.** Answer the Thumbs Up question, then
+   - `pl --download` and `--sync`, liked songs, `lib` (saved albums).
+   - Secondary remotes (a family account), tried on small test
+     playlists before real ones.
+6. **iBroadcast on the core.** Answer the Thumbs Up question, then
    replace `PlaylistSyncManager` with the shared engine and an
    iBroadcast adapter. Migrate `ibroadcast-tokens.json` and
    `ibroadcast-playlists.json` into `cloudsync/ibroadcast-curtis/`.
    `ib-playlist` stays as an alias for `beet cloud pl ibroadcast-curtis`.
-5. **Export.** `beet cloud export --csv` for Amazon Music and anything
+7. **Export.** `beet cloud export --csv` for Amazon Music and anything
    else without an API.
+
+Linking only stores remote IDs. Pulling metadata from linked sources and
+merging it is a separate, later effort
+(`issues/better-metadata-sync-approach.md`).
 
 ## Open questions
 
@@ -377,6 +396,10 @@ Each phase ends usable on its own.
   interactive, so manual is the safer default.
 - Do placeholder URLs break any consumer of `/quark/music/Playlists`?
   Check Jellyfin's M3U handling and Beetle.
+- ListenBrainz builds playlists from MusicBrainz recording IDs and can
+  export them to Spotify. Check whether that is a usable stopgap for
+  Spotify sharing, and whether its MBID-to-Spotify mapping could help
+  linking. It does not cover YouTube Music.
 - Should the playlist engine live in beets-cloudsync, or in a small
   library both plugins depend on? Starting inside beets-cloudsync is
   simpler; split it out only if it gets in the way.
