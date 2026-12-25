@@ -234,6 +234,11 @@ romanize:
     すぎﾄまこういち: Koichi Sugiyama
     浅見昻生: Kosei Asami
     かめりあ(Camellia): Camellia
+    # Album titles with no pseudo-release, which cutlet reads badly
+    # ("Shin.megami tenshou debichiru") or not as officially styled:
+    真・女神転生デビチル 伊藤奈央 in FIX ファーストアルバム: Shin Megami Tensei Devichil Naoh Ito in FIX First Album
+    ゆみ魂: Yumitama
+    ゆみザウルス: Yumisaurus
     # Labels, which are not looked up:
     コナミ株式会社: Konami
     コナミミュージック: Konami Music
