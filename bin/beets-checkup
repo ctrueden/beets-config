@@ -51,6 +51,17 @@ beet ls -af '$path :: composer=$composer' 'category:Classical' 'composer::[^a-zA
 beet ls  -f '$path :: composers=$composers' 'category:Classical' 'composers::[^a-zA-Z é\[\]-]'
 
 echo
+echo "==> Classical: album composer not among its tracks' composers"
+{
+  beet ls -af 'A|$id|$composer|$path' category:Classical 'composer::^[^\[]'
+  beet ls -f 'T|$album_id|$composers|$composers_latin' category:Classical
+} | awk -F'|' '
+  $1 == "A" { composer[$2] = $3; path[$2] = $4 }
+  $1 == "T" && ($2 in composer) && index($3 "; " $4, composer[$2]) { ok[$2] = 1 }
+  END { for (id in composer) if (!ok[id]) print path[id] " :: composer=" composer[id] }
+'
+
+echo
 echo "==> Anthems: unset subcategory"
 beet ls -af '$path' category:Anthems 'subcategory::^$'
 beet ls  -f '$path' category:Anthems 'subcategory::^$'

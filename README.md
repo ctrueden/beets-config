@@ -73,7 +73,12 @@ Categorize:
 - `=` repeats the previous album's answers, for a batch of similar albums.
 - Franchises are suggested from `data/franchise.txt` (title :: franchise)
   and existing franchises; `avmedia` and `holiday` from other albums with
-  the same franchise or category; `nationality` from the script.
+  the same franchise or category; `nationality` from the script; `composer`
+  (for Classical albums) from the tracks' `composers`, or `[Various]` if they
+  differ.
+- `composer` is where to file the album, not a credit, so it is stored only on
+  the album, and later metadata corrections do not change it.
+  `beets-checkup` lists albums whose `composer` no track has.
 - Fields given with `--set` are not asked for. Nothing is asked with `-q`
   or when re-importing with `-L`.
 

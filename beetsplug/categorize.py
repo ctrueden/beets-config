@@ -23,6 +23,12 @@ library lives in the plugin's config:
         nationality:
           from: script         # map another field's value (a missing
           map: {Jpan: Japanese, Kore: Korean}  # script is guessed)
+        composer:
+          tracks: composers    # the value the album's tracks share,
+          various: '[Various]' # or this if they differ
+
+A field with `tracks` summarizes an album, so it is asked for and stored
+only on albums: the tracks have their own values.
 
 A mapping file is named after the field it suggests (`franchise.txt`), with
 one `text :: value` entry per line. A title matches an entry when it
@@ -45,9 +51,10 @@ from beets.plugins import BeetsPlugin
 from beets.util import displayable_path
 
 try:
+    from beetsplug.romanize import aliases as romanize_aliases
     from beetsplug.romanize import text as romanize_text
 except ImportError:
-    romanize_text = None
+    romanize_aliases = romanize_text = None
 
 REPEAT = '='
 MIN_MATCH = 4
@@ -100,6 +107,15 @@ class CategorizePlugin(BeetsPlugin):
         view = self.config['fields'][name]
         return view.get(dict) if view.exists() else {}
 
+    def album_only(self, name):
+        """Whether the field describes albums but not their tracks."""
+        return bool(self.field_config(name).get('tracks'))
+
+    def _split(self, values):
+        """The values for albums and tracks alike, and those for albums only."""
+        shared = {k: v for k, v in values.items() if not self.album_only(k)}
+        return shared, {k: v for k, v in values.items() if k not in shared}
+
     def mapping(self, name):
         """Normalized text -> value from the field's mapping file, if any."""
         if name not in self._mappings:
@@ -141,13 +157,17 @@ class CategorizePlugin(BeetsPlugin):
         values = getattr(task, 'categorize_values', None)
         if not values:
             return
+        shared, album_only = self._split(values)
         if task.is_album:
             objs = [task.album] + list(task.imported_items())
         else:
             objs = [task.item]
         for obj in objs:
-            obj.update(values)
+            obj.update(shared)
             obj.store()
+        if task.is_album and album_only:
+            task.album.update(album_only)
+            task.album.store(inherit=False)
 
     def _should_ask(self, session, task):
         if not self.categories() or task.skip:
@@ -193,14 +213,17 @@ class CategorizePlugin(BeetsPlugin):
 
     def _categorize(self, lib, obj, opts):
         """Ask for and apply one object's values; False means quit."""
-        names = [self.field] + self.managed_fields()
+        is_album = isinstance(obj, Album)
+        names = [self.field] + [n for n in self.managed_fields()
+                                if is_album or not self.album_only(n)]
+        tracks = list(obj.items()) if is_album else None
         while True:
             current = {k: obj.get(k) for k in names if obj.get(k)}
             now = ', '.join(f'{k}={v}' for k, v in current.items())
             old = _relpath(lib, obj.path)
             ui.print_(f'  now: {now or "uncategorized"}')
             ui.print_(f'  in:  {old}')
-            answers = self._ask_values(obj, {}, current)
+            answers = self._ask_values(obj, {}, current, tracks)
             changes = _changes(answers, current)
             if not changes:
                 ui.print_('  No changes.')
@@ -218,7 +241,15 @@ class CategorizePlugin(BeetsPlugin):
                                       default='a')
             if choice == 'a':
                 self._remember(answers)
+                shared, album_only = self._split(changes)
                 with lib.transaction():
+                    if album_only:
+                        # Note: Storing an album copies its changed fields to
+                        # its tracks, so store these separately, without that.
+                        obj.load()
+                        _apply(obj, album_only)
+                        obj.store(inherit=False)
+                        _apply(obj, shared)
                     obj.try_sync(write=False, move=opts.move)
                 return True
             obj.load()  # Discards the changes.
@@ -233,7 +264,8 @@ class CategorizePlugin(BeetsPlugin):
         item = next(iter(obj.items()), None)
         if item is None:
             return None
-        sample = _preview_item(lib, item, changes=changes, album=obj)
+        sample = _preview_item(lib, item, changes=self._split(changes)[0],
+                               album=obj)
         dest = self._destination(lambda: sample.destination(
             relative_to_libdir=True))
         return os.path.dirname(dest) if dest else None
@@ -253,15 +285,17 @@ class CategorizePlugin(BeetsPlugin):
                  config['import']['set_fields'].items()}
         if self.field in given:
             needed = [name for name, required in self.rule(given[self.field])
-                      if required and name not in given]
+                      if required and name not in given
+                      and (task.is_album or not self.album_only(name))]
             if not needed:
                 return {}
         item, data = _task_source(task)
         obj = _preview_item(session.lib, item, data)
         self._fetch_names(obj)
+        tracks = _task_tracks(session.lib, task) if task.is_album else None
         while True:
             ui.print_('Categorize:')
-            answers = self._ask_values(obj, given, {})
+            answers = self._ask_values(obj, given, {}, tracks)
             values = {k: v for k, v in answers.items() if v is not None}
             dest = self._task_preview(session, task, {**given, **values})
             if dest:
@@ -291,11 +325,12 @@ class CategorizePlugin(BeetsPlugin):
     def _remember(self, answers):
         self._last = {k: v for k, v in answers.items() if v is not None}
 
-    def _ask_values(self, obj, given, current):
+    def _ask_values(self, obj, given, current, tracks=None):
         """Ask for the fields; return field -> value, or None for unset.
 
         Fields in `given` (set with --set) are not asked for, and `current`
-        holds the values already set, which become the defaults.
+        holds the values already set, which become the defaults. `tracks`
+        holds an album's items, or is None for a singleton.
         """
         if self.field in given:
             category = given[self.field]
@@ -304,7 +339,8 @@ class CategorizePlugin(BeetsPlugin):
             category = self._ask_category(current.get(self.field))
             if category is REPEAT:
                 answers = {k: v for k, v in self._last.items()
-                           if k not in given}
+                           if k not in given
+                           and (tracks is not None or not self.album_only(k))}
                 return self._drop_unused(answers, current)
             asked_category = True
 
@@ -314,9 +350,11 @@ class CategorizePlugin(BeetsPlugin):
         for name, required in self.rule(category):
             if name in given or (not asked_category and not required):
                 continue
+            if tracks is None and self.album_only(name):
+                continue
             known = {**current, **given,
                      **{k: v for k, v in answers.items() if v}}
-            suggestion = self.suggest(name, obj, known)
+            suggestion = self.suggest(name, obj, known, tracks)
             default = current.get(name) or suggestion
             other = suggestion if suggestion != default else None
             answers[name] = self._ask_field(name, required, default, other)
@@ -388,9 +426,14 @@ class CategorizePlugin(BeetsPlugin):
 
     # -- Suggestions --
 
-    def suggest(self, name, obj, known):
+    def suggest(self, name, obj, known, tracks=None):
         """A suggested value for the field, or None."""
         cfg = self.field_config(name)
+        if cfg.get('tracks'):
+            value = self._summarize(tracks or [], cfg['tracks'],
+                                    cfg.get('various'))
+            if value:
+                return value
         source = cfg.get('from')
         if source:
             key = obj.get(source) or ''
@@ -409,6 +452,20 @@ class CategorizePlugin(BeetsPlugin):
         if match:
             return self._match(name, _titles(obj, match))
         return None
+
+    def _summarize(self, tracks, field, various):
+        """The one value the tracks have for a field, or else `various`."""
+        found = {}
+        for track in tracks:
+            values = track.get(field) or []
+            for value in [values] if isinstance(values, str) else values:
+                found.setdefault(_normalize(value) or value, value)
+        if len(found) != 1:
+            return various if found else None
+        value = next(iter(found.values()))
+        # Prefer the Latin form of a name that beets-romanize knows.
+        latin = romanize_aliases.lookup(value) if romanize_aliases else None
+        return latin or value
 
     def completions(self, name):
         cfg = self.field_config(name)
@@ -466,6 +523,7 @@ class CategorizePlugin(BeetsPlugin):
             album.update({k: sample[k] for k in Album.item_keys if k in sample})
             _apply(album, values)
             album.id = PREVIEW_ID
+            values = self._split(values)[0]
         sample = _preview_item(session.lib, item, data, values, album)
         dest = self._destination(lambda: sample.destination(
             relative_to_libdir=True))
@@ -484,11 +542,20 @@ def _task_source(task):
     applying = task.choice_flag is Action.APPLY and task.match
     if not task.is_album:
         return task.item, task.match.info.item_data if applying else {}
-    if not applying:
-        return task.items[0], {}
-    pairs = sorted(task.match.merged_pairs,
-                   key=lambda p: (p[1].get('disc') or 0, p[1].get('track') or 0))
-    return pairs[0]
+    return _task_pairs(task)[0]
+
+
+def _task_pairs(task):
+    """An album task's items in order, with the metadata to be applied."""
+    if task.choice_flag is not Action.APPLY or not task.match:
+        return [(item, {}) for item in task.items]
+    return sorted(task.match.merged_pairs,
+                  key=lambda p: (p[1].get('disc') or 0, p[1].get('track') or 0))
+
+
+def _task_tracks(lib, task):
+    """Copies of an album task's items as they will be once imported."""
+    return [_preview_item(lib, item, data) for item, data in _task_pairs(task)]
 
 
 def _preview_item(lib, item, data=None, changes=None, album=None):

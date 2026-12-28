@@ -178,7 +178,7 @@ categorize:
     A Cappella: {}
     Anthems: {required: [subcategory]}
     Children: {optional: [subcategory]}
-    Classical: {}
+    Classical: {required: [composer]}
     Comedy: {}
     Covers: {optional: [subcategory]}
     Crap: {}
@@ -189,6 +189,7 @@ categorize:
     franchise: {match: album}
     avmedia: {like: [franchise, category]}
     holiday: {like: category}
+    composer: {tracks: composers, various: '[Various]'}
     nationality:
       from: script
       map: {Jpan: Japanese, Kore: Korean, Thai: Thai, Hans: Chinese, Hant: Chinese}
