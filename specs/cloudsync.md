@@ -328,6 +328,8 @@ Done (November 2026), on the `music-metadata` branch of
   not the padded 16:9 video thumbnail.
 - No more junk `genre` ("Music") or `language` ("eng") tags, and dates
   are no longer misread as years like 20011031.
+- Album playlists (`OLAK5uy_...`) import as an album, with track numbers
+  and the album's own artist, not as singletons (December 2026).
 
 Not needed: YouTube and yt-dlp already turn timestamped description
 tracklists into chapters (every such video in a sample of 50 had them).

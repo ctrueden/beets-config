@@ -100,11 +100,14 @@ From YouTube, with [beets-ytimport](https://github.com/mgoltzsche/beets-ytimport
 downloads go to `~/Downloads/ytimport`, videos with chapters are split into
 album tracks, and each track keeps its video ID as `yt_id`. Videos over 15
 minutes without chapters are skipped (and under 1 minute); raise the limit
-for long pieces such as symphonies.
+for long pieces such as symphonies. Album playlists from YouTube Music (IDs
+starting with `OLAK5uy_`) import as one album, whatever their tracks' lengths;
+other playlists import as singletons.
 
 ```
 beet ytimport --set=category=Soundtracks --set=avmedia='Video Games' 'https://www.youtube.com/watch?v=PXK2dqjFSPE'
 beet ytimport --url-file=urls.txt
+beet ytimport OLAK5uy_lFhUH75TNO5U2sAqWQ5VsclLgz8DqqRos
 beet ytimport --max-length-nochapter=3600 'https://www.youtube.com/watch?v=jv2WJMVPQi8'
 ```
 
