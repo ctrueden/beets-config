@@ -11,6 +11,8 @@ schemes and the FAQ on fixing locations, metadata and romanization.
   symlink to it. Only `config.yaml` is tracked. The gitignored rest is live
   state: `library.db` (with dated backups like `library.db.20261107`),
   `romanize-names.json`, OAuth tokens and `state.pickle`. Never commit them.
+  `cloudsync.json` holds credentials (`config.yaml` pulls it in with
+  `include:`), and `cloudsync/` holds beets-cloudsync's tokens and state.
 - `ctrpaths/__init__.py` holds the inline path fields (`topdir`, `subdir`,
   `albumdir`, `safetitle`, `safeartist`, `disc_and_track`...) that
   `config.yaml` wires up under `album_fields`/`item_fields`. It is installed
@@ -50,6 +52,10 @@ schemes and the FAQ on fixing locations, metadata and romanization.
   live library.
 - `beets-ibroadcast`, `ibroadcast-python`: Curtis's own; upload the library
   to iBroadcast.
+- `beets-cloudsync`: Curtis's own (ctrueden/beets-cloudsync, not yet on
+  GitHub or PyPI); the `cloudsync` plugin (`beet cloud`) that links items
+  to Spotify and uploads playlists. Its plan is `specs/cloudsync.md`.
+  Installed editable.
 - `beets-ytimport`: third-party (mgoltzsche), installed editable from the
   `music-metadata` branch, which has our metadata fixes (see
   `specs/cloudsync.md`).

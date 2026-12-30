@@ -1,5 +1,9 @@
 directory: /quark/music
 
+# Gitignored settings: credentials and the like.
+include:
+  - cloudsync.json
+
 # beet update = update library to match files/tags on disk
 # beet write = update files/tags on disk to match library
 
@@ -87,6 +91,9 @@ plugins:
 
   - categorize      # [PASSIVE] on import, ask for category and the fields
                     # ctrpaths needs for it (beetsplug/categorize.py here)
+
+  - cloudsync       # beet cloud - link items to Spotify et al., upload
+                    # playlists (https://github.com/ctrueden/beets-cloudsync)
 
   - romanize        # beet romanize [query] - fetch Latin artist names and
                     # pseudo-release titles for ctrpaths
@@ -290,6 +297,12 @@ lyrics:
 playlist:
   auto: yes
   playlist_dir: /quark/music/Playlists
+
+# Uses playlist: playlist_dir. Credentials (cloudsync: spotify: client_id)
+# are in the gitignored cloudsync.json, pulled in by include: at the top.
+cloudsync:
+  remotes:
+    spotify-curtis:
 
 types:
   ib_uploadtime: date

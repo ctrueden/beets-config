@@ -25,6 +25,8 @@ test -d "$beets_code/ibroadcast-python" ||
   git clone git@github.com:ctrueden/ibroadcast-python "$beets_code/ibroadcast-python"
 test -d "$beets_code/beets-ibroadcast" ||
   git clone git@github.com:ctrueden/beets-ibroadcast "$beets_code/beets-ibroadcast"
+test -d "$beets_code/beets-cloudsync" ||
+  git clone git@github.com:ctrueden/beets-cloudsync "$beets_code/beets-cloudsync"
 test -d "$beets_code/beets-ytimport" ||
   git clone git@github.com:mgoltzsche/beets-ytimport "$beets_code/beets-ytimport"
 test -d "$beets_code/beetle" ||
@@ -53,10 +55,12 @@ beet --version >/dev/null 2>&1 || {
     --with "beets-filetote==$filetote_version" \
     --with "beets-romanize[japanese]==$romanize_version" \
     --with "beets-ibroadcast==$ibroadcast_version" \
+    --with spotipy \
     --with-editable "$beets_code/beets-config" \
     --with-editable "$beets_code/beets-artistcountry" \
     --with-editable "$beets_code/whatlastgenre" \
     --with-editable "$beets_code/beets-ytimport" \
+    --with-editable "$beets_code/beets-cloudsync" \
     --reinstall
 }
 
@@ -64,6 +68,10 @@ beet --version >/dev/null 2>&1 || {
 beets_config=$HOME/.config/beets
 test -d "$beets_config" ||
   ln -sv "$dir/config" "$beets_config"
+
+# config.yaml includes this gitignored file, for credentials.
+test -f "$dir/config/cloudsync.json" ||
+  echo '{}' > "$dir/config/cloudsync.json"
 
 # Set up whatlastgenre config directory.
 if [ ! -f ~/.whatlastgenre/config ]; then
