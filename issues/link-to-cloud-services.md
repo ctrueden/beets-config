@@ -30,4 +30,5 @@ accounts each), and syncs playlists, liked songs and saved albums. It
 starts with one-way upload of local playlists, for sharing. Done so far:
 upload to Spotify (blocked until the Spotify app's owner has Premium) and
 to ListenBrainz, which can copy playlists on to Spotify without Premium,
-but drops the tracks its mapping lacks (about a fifth).
+but drops the tracks its mapping lacks (about a fifth). Upload to YouTube
+Music is written, but not yet tried on a real account.

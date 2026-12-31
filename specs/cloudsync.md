@@ -90,7 +90,8 @@ An adapter declares which kind it is. The core names fields accordingly
 |---|---|---|---|
 | `spotify_track_id` | item | service | Existing beets convention (spotify plugin) |
 | `spotify_album_id` | album | service | Existing (spotify plugin, MusicBrainz `external_ids`) |
-| `yt_id` | item | service | Existing beets-ytimport field, YouTube video ID |
+| `ytmusic_track_id` | item | service | New: linked YouTube video ID |
+| `yt_id` | item | service | Existing beets-ytimport field: the video it was downloaded from |
 | `ytmusic_album_id` | album | service | New: YouTube Music browse ID |
 | `ib_trackid` etc. | item | remote | Existing beets-ibroadcast fields |
 
@@ -99,9 +100,10 @@ An adapter declares which kind it is. The core names fields accordingly
   the suffix, and `field_suffix: ""` keeps the existing unsuffixed names
   for `ibroadcast-curtis`.
 - YouTube Music has two video IDs for many songs: the "art track" (audio,
-  from a Topic channel) and the official music video. `yt_id` holds the
-  one we linked or downloaded; the adapter treats the other as equivalent
-  when it shows up in a remote playlist (see open questions).
+  from a Topic channel) and the official music video. Either may be linked,
+  whichever is closer in length. Links go in `ytmusic_track_id`, so they
+  never overwrite `yt_id`, which is the fallback, except for tracks split
+  from one video (`yt_split`), which all share its ID.
 - IDs live in the DB only by default. Writing them to file tags changes
   mtimes, and `beet ib-upload` then re-uploads the tracks and loses their
   play history. Tag writing is an opt-in option, `write_tags: no`.
@@ -329,6 +331,18 @@ class Adapter(Protocol):
 - ytmusicapi, which is unofficial but maintained, and already used by
   beets-ytimport. The official Data API's quota (about 200 playlist
   inserts a day) rules it out.
+- Sign-in is with request headers copied from a browser. YouTube Music has
+  refused OAuth tokens since August 2025, and ytmusicapi's planned
+  replacement cannot create playlists (sigma67/ytmusicapi#813, December
+  2026). Google may tie the cookie to the browser's public IP address
+  (#962), so copy it from a browser on the server's network.
+- Searching needs no account, so linking and previews work signed out.
+- `set_tracks` adds the new tracks, then removes the old ones, so a failure
+  in between never leaves a shared playlist empty.
+- Matching, on a random 150 of the playlist tracks (December 2026): 85%
+  automatic, 4% to confirm, 11% not found, mostly OC ReMixes and
+  soundtracks. Other users' uploads are not searched, though they are
+  where most of those would be.
 - Liked: `get_liked_songs` and `rate_song`. Disliked: `rate_song(...,
   "DISLIKE")`; check whether disliked songs can be listed.
 - Saved albums: an album is a playlist; liking it adds it to the library.
@@ -413,8 +427,9 @@ library (59,000 items).
      spotify` reaches Spotify without Premium, minus the tracks
      ListenBrainz cannot map, which it lists. `export --jspf` writes JSPF
      files for the ListenBrainz website.
-4. **YouTube Music upload.** Adapter, including art-track vs. video ID
-   handling. `coverage` then answers which service suits each playlist.
+4. **YouTube Music upload.** Written and tested against a fake service,
+   with live searches (December 2026). Uploading is still to be tried on a
+   real account.
 5. **Two-way sync.**
    - Port the merge engine from beets-ibroadcast, with placeholders,
      local-only entries and special collections. Test it against an
@@ -436,8 +451,6 @@ merging it is a separate, later effort
 
 ## Open questions
 
-- YouTube Music art-track vs. music video IDs: store both (`yt_id` plus
-  `yt_video_id`)? Or one, with equivalence found at sync time?
 - Should `link` run automatically on import (an `auto` option, as in
   beets-ibroadcast) or stay manual? Linking is rate-limited and sometimes
   interactive, so manual is the safer default.

@@ -54,7 +54,8 @@ schemes and the FAQ on fixing locations, metadata and romanization.
   to iBroadcast.
 - `beets-cloudsync`: Curtis's own (ctrueden/beets-cloudsync, not yet on
   GitHub or PyPI); the `cloudsync` plugin (`beet cloud`) that links items
-  to Spotify and uploads playlists. Its plan is `specs/cloudsync.md`.
+  to Spotify and YouTube Music and uploads playlists there and to
+  ListenBrainz. Its plan is `specs/cloudsync.md`.
   Installed editable.
 - `beets-ytimport`: third-party (mgoltzsche), installed editable from the
   `music-metadata` branch, which has our metadata fixes (see

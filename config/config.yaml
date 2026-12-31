@@ -306,6 +306,7 @@ cloudsync:
     # until then, reach Spotify through ListenBrainz (pl --export spotify).
     spotify-curtis:
     listenbrainz:
+    ytmusic:
 
 types:
   ib_uploadtime: date
