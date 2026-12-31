@@ -154,8 +154,8 @@ For albums tagged from MusicBrainz, `beet mbsync -W <query>` records the
 album's IDs on other services (`spotify_album_id`, `discogs_album_id`...)
 from MusicBrainz URL relations, via the `external_ids` option. `-W` updates
 the database only, so no file mtimes change and iBroadcast doesn't
-re-upload anything. Track-level IDs on several services are not supported
-yet; `specs/cloudsync.md` plans a `beet cloud link` command for them.
+re-upload anything. For track-level IDs, use `beet cloud link <remote> <query>`,
+from [beets-cloudsync](https://github.com/ctrueden/beets-cloudsync).
 
 ### How are non-ASCII names transliterated for paths?
 

@@ -30,7 +30,7 @@ schemes and the FAQ on fixing locations, metadata and romanization.
   file in the same commit. `issues/upstream-prs.md` lists bugs found in beets
   and plugins that still need filing upstream.
 - `specs/` holds implementation plans for larger efforts, such as
-  `specs/cloudsync.md` (syncing with cloud music services).
+  `specs/ytimport.md` (better metadata for YouTube imports).
 - `bin/` has ad-hoc tidying scripts (`beets-checkup` is the top-level one).
   `data/` has the genre list and categorize's mapping files. `beets-flask/` has config for a
   beets-flask container, which has not been used in a long time.
@@ -55,11 +55,13 @@ schemes and the FAQ on fixing locations, metadata and romanization.
 - `beets-cloudsync`: Curtis's own (ctrueden/beets-cloudsync, not yet on
   GitHub or PyPI); the `cloudsync` plugin (`beet cloud`) that links items
   to Spotify and YouTube Music and uploads playlists there and to
-  ListenBrainz. Its plan is `specs/cloudsync.md`.
+  ListenBrainz. Its design, roadmap and notes on each service are in its
+  `docs/design.md`, and belong there; only what concerns this library goes
+  in `issues/link-to-cloud-services.md`.
   Installed editable.
 - `beets-ytimport`: third-party (mgoltzsche), installed editable from the
   `music-metadata` branch, which has our metadata fixes (see
-  `specs/cloudsync.md`).
+  `specs/ytimport.md`).
 - `whatlastgenre`, `beets-artistcountry`: third-party plugins, installed
   editable.
 - `beetle`: a third-party web UI (Svelte, `qol` branch), not part of the

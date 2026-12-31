@@ -24,11 +24,33 @@ What exists now (beets 2.14):
   of items in the DB. `bin/backfill-isrc` fills them in from file tags
   and MusicBrainz without writing files.
 
-`specs/cloudsync.md` plans the rest: a beets-cloudsync plugin that links
-items and albums to Spotify, YouTube Music and iBroadcast (one or more
-accounts each), and syncs playlists, liked songs and saved albums. It
-starts with one-way upload of local playlists, for sharing. Done so far:
-upload to Spotify (blocked until the Spotify app's owner has Premium) and
-to ListenBrainz, which can copy playlists on to Spotify without Premium,
-but drops the tracks its mapping lacks (about a fifth). Upload to YouTube
-Music is written, but not yet tried on a real account.
+The rest is the job of beets-cloudsync (`beet cloud`), which links items
+and albums, uploads playlists, and will sync them both ways. How it works,
+what is planned, and notes on each service's API are in its
+`docs/design.md` (`~/code/music/beets-cloudsync`). Here is only what
+concerns this library.
+
+The first goal is sharing: a public playlist on my own account can be
+shared with anyone, so one remote per service is enough for now. Linking is
+driven by playlists (about 1,260 distinct tracks across 83 M3Us in December
+2026), not the whole library (59,000 items).
+
+Status of my remotes (December 2026):
+
+* `listenbrainz`: works, and can copy playlists on to Spotify without
+  Premium, but drops the tracks its mapping lacks (about a fifth).
+* `spotify-curtis`: blocked until the Spotify app's owner has Premium.
+* `ytmusic`: uploading is not yet tried on a real account.
+
+Still to do here:
+
+* Finish the ISRC backfill, starting with playlist tracks. The script is to
+  become a beets-cloudsync subcommand; delete `bin/backfill-isrc` then.
+* Before two-way sync, check that placeholder URLs in M3Us don't break any
+  consumer of `/quark/music/Playlists`: Jellyfin and Beetle.
+* Try secondary remotes (a family account) on small test playlists before
+  real ones.
+* When beets-ibroadcast moves onto the cloudsync core, name the remote
+  `ibroadcast-curtis` with `field_suffix: ""`, to keep `ib_trackid` etc., and
+  migrate `ibroadcast-tokens.json` and `ibroadcast-playlists.json` into
+  `config/cloudsync/ibroadcast-curtis/`.
