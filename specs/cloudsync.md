@@ -279,10 +279,50 @@ class Adapter(Protocol):
 - spotipy, authorization-code flow with PKCE, one token file per remote.
 - Scopes: `playlist-read-private`, `playlist-modify-private`,
   `playlist-modify-public`, `user-library-read`, `user-library-modify`.
-- A development-mode app must list every account holder as an allowed
-  user in the developer dashboard. Check Spotify's current dev-mode rules
-  when setting up; they have tightened since 2024.
+- Since February 2026, a development-mode app works only while its
+  owner has Premium (every call is refused with HTTP 403 otherwise), and
+  allows 5 users, each listed under User Management. Playlist contents
+  moved to `/playlists/{id}/items`, playlists are created with `POST
+  /me/playlists`, the several-tracks and several-albums endpoints are
+  gone, and search returns at most 10 results. `external_ids` (ISRC, UPC)
+  were removed, then restored in March; the `isrc:` search filter works.
+  spotipy 2.26 follows these changes.
+- Redirect URIs must be HTTPS or a loopback IP: we use
+  `http://127.0.0.1:8888/callback`. On a headless machine `auth` prints
+  the URL and asks for the address the browser lands on.
+- Refresh tokens expire after 6 months (Spotify, June 2026), so each
+  remote needs `auth` again twice a year.
+- The beets spotify plugin is unaffected by the Premium rule: it reads
+  the catalog with the client-credentials flow, through an app the beets
+  project registered and every beets user shares. That cannot touch
+  playlists, but could do our linking (an opt-in setting, since it shares
+  that app's rate limit with all beets users).
 - No thumbs down in the API.
+
+### ListenBrainz (`listenbrainz`)
+
+- Playlists are lists of MusicBrainz recordings, so items need no
+  linking: `mb_trackid` is the ID, when it is a real MBID (Discogs and
+  Spotify items keep their own IDs there). The user token, from the
+  ListenBrainz settings page, is the only credential. At most one call a
+  second.
+- No "replace tracks" call: `set_tracks` deletes all items, then adds
+  them, 100 per call.
+- `POST /1/playlist/{mbid}/export/spotify` (also `apple_music`,
+  `soundcloud`) copies a playlist through the account linked in
+  ListenBrainz's settings, with ListenBrainz's own Spotify app, so it
+  works without Premium. Two limits, from the listenbrainz-server and
+  troi sources (December 2026):
+  - troi finds Spotify tracks only by recording MBID, through
+    `labs.api.listenbrainz.org/spotify-id-from-mbid`, and drops the rest;
+    other identifiers in the JSPF are ignored. Asking that lookup first
+    predicts the drops: 21% of 1,197 playlist tracks (December 2026),
+    many of them well known ("Moves Like Jagger"). Swapping in the
+    canonical recording of the same artist and title (`acr-lookup`)
+    recovered only 8 of 256, so cloudsync does not do it.
+  - Each export creates a new Spotify playlist; the server never passes
+    troi the earlier one to update. So a Spotify link shared from an
+    export goes stale at the next export.
 
 ### YouTube Music (`ytmusic`)
 
@@ -358,7 +398,8 @@ library (59,000 items).
    2026), though 97% have a MusicBrainz recording ID. `bin/backfill-isrc`
    fills it in from file tags, then MusicBrainz, DB only (no file writes),
    starting with playlist tracks.
-3. **Core and Spotify upload.**
+3. **Core and Spotify upload.** Done (December 2026), but Spotify refuses
+   every call until the app's owner has Premium (see Per-service notes).
    - Scaffold beets-cloudsync: plugin, config, remote resolution, state
      directory, entry point loading.
    - Spotify adapter: auth, linking (ISRC, album context, fuzzy),
@@ -368,6 +409,10 @@ library (59,000 items).
      prints its share URL. Unlinked tracks are skipped and reported.
    - `link` accepts `-l playlist`, and `pl --upload` links the playlist's
      unlinked tracks first.
+   - ListenBrainz adapter (done): `pl listenbrainz --upload --export
+     spotify` reaches Spotify without Premium, minus the tracks
+     ListenBrainz cannot map, which it lists. `export --jspf` writes JSPF
+     files for the ListenBrainz website.
 4. **YouTube Music upload.** Adapter, including art-track vs. video ID
    handling. `coverage` then answers which service suits each playlist.
 5. **Two-way sync.**
@@ -398,10 +443,14 @@ merging it is a separate, later effort
   interactive, so manual is the safer default.
 - Do placeholder URLs break any consumer of `/quark/music/Playlists`?
   Check Jellyfin's M3U handling and Beetle.
-- ListenBrainz builds playlists from MusicBrainz recording IDs and can
-  export them to Spotify. Check whether that is a usable stopgap for
-  Spotify sharing, and whether its MBID-to-Spotify mapping could help
-  linking. It does not cover YouTube Music.
+- Can the ListenBrainz MBID-to-Spotify mapping be improved from our side
+  (say, by adding Spotify links to MusicBrainz releases), or only by
+  MetaBrainz? Ask on the MetaBrainz forums, with the list of misses.
+- JSPF as the format for reconstructed playlists: an XSPF track may hold
+  several identifiers and locations (a `file://` path, the MusicBrainz
+  recording, the Spotify track, the YouTube video), which is what the
+  M3U placeholders plus `placeholders.json` approximate. M3U stays the
+  source of truth, since Jellyfin and beets' `playlist:` query read it.
 - Should the playlist engine live in beets-cloudsync, or in a small
   library both plugins depend on? Starting inside beets-cloudsync is
   simpler; split it out only if it gets in the way.

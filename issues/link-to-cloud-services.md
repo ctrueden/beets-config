@@ -27,4 +27,7 @@ What exists now (beets 2.14):
 `specs/cloudsync.md` plans the rest: a beets-cloudsync plugin that links
 items and albums to Spotify, YouTube Music and iBroadcast (one or more
 accounts each), and syncs playlists, liked songs and saved albums. It
-starts with one-way upload of local playlists, for sharing.
+starts with one-way upload of local playlists, for sharing. Done so far:
+upload to Spotify (blocked until the Spotify app's owner has Premium) and
+to ListenBrainz, which can copy playlists on to Spotify without Premium,
+but drops the tracks its mapping lacks (about a fifth).

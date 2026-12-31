@@ -302,7 +302,10 @@ playlist:
 # are in the gitignored cloudsync.json, pulled in by include: at the top.
 cloudsync:
   remotes:
+    # Spotify blocks its API for this app until its owner has Premium;
+    # until then, reach Spotify through ListenBrainz (pl --export spotify).
     spotify-curtis:
+    listenbrainz:
 
 types:
   ib_uploadtime: date
